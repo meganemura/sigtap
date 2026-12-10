@@ -36,13 +36,18 @@ module Sigtap
       RBS::Test::Errors::UnresolvedOverloadingError => "no overload"
     }.freeze #: Hash[Class, String]
 
-    # A watched method: what a finding calls it, its parameters, and its checker.
+    # A watched method: what a finding calls it, where it is defined, its parameters, and its checker.
     Subject = Data.define(
       :label,      #: String
+      :at,         #: String?
       :parameters, #: Array[[Symbol, Symbol]]
       :method,     #: untyped
       :checker     #: untyped
     )
+
+    # How far up the stack a finding looks for the line that entered the checked code.
+    STACK = 80
+    POSITIONAL = %i[req opt rest].freeze #: Array[Symbol]
 
     # A method that leaves by `throw` returns nil to the trace, as a method
     # that returns nil does. Ruby tells a trace of a raise and not of a throw.
@@ -153,8 +158,10 @@ module Sigtap
           parameters << [firm.include?(local) ? FIRM.fetch(kind, kind) : kind, local]
         end
         if parameters.all? { |_, local| local.to_s.match?(/\A[a-z_]/i) }
-          @narrowing&.add(key, "#{prefix}#{name}", method, parameters)
-          trace(key, body, Subject.new(label: "#{prefix}#{name}", parameters:, method:, checker:))
+          file, line = body.source_location
+          at = file && "#{@config.place(file)}:#{line}"
+          @narrowing&.add(key, "#{prefix}#{name}", at, method, parameters)
+          trace(key, body, Subject.new(label: "#{prefix}#{name}", at:, parameters:, method:, checker:))
         else
           @ledger.count(:unreadable)
         end
@@ -225,7 +232,26 @@ module Sigtap
           errors = found if errors.empty? || found.size < errors.size
         end
       end
-      errors.each { @ledger.add(finding(subject.label, _1)) }
+      from, entered = call_site
+      errors.each { @ledger.add(finding(subject, _1, from, entered)) }
+    end
+
+    # The line that made the call, and, when that line is checked code itself,
+    # the first line of the project outside the checked code on the way to it:
+    # the test or the script that started it. Read only for a call that broke
+    # a signature, so a call that keeps its signature pays nothing for it.
+    #: () -> [String?, String?]
+    def call_site
+      frames = caller_locations(1, STACK) || []
+      # Below sigtap's own frames is the watched method, and below that its caller.
+      frames = frames.drop_while { _1.path == __FILE__ }.drop(1).reject { _1.path.to_s.start_with?("<internal:") }
+      caller = frames.first or return [nil, nil]
+      path = caller.absolute_path || caller.path.to_s
+      from = "#{@config.place(path)}:#{caller.lineno}"
+      return [from, nil] unless @config.checked?(path)
+
+      entry = frames.find { (file = _1.absolute_path) && @config.beside_checked?(file) }
+      [from, entry && "#{@config.place(entry.absolute_path.to_s)}:#{entry.lineno}"]
     end
 
     #: (Subject subject, Array[untyped] arguments, untyped result, bool early, bool block_given) -> Array[untyped]
@@ -267,15 +293,36 @@ module Sigtap
       keywords.empty? ? positional : positional << keywords
     end
 
-    #: (String method, untyped error) -> Finding
-    def finding(method, error)
+    #: (Subject subject, untyped error, String? from, String? entered) -> Finding
+    def finding(subject, error, from, entered)
       kind = KINDS.fetch(error.class)
-      case kind
-      when "argument" then Finding.new(method:, kind:, expected: error.param.type.to_s, given: Shape.of(error.value))
-      when "return" then Finding.new(method:, kind:, expected: error.type.to_s, given: Shape.of(error.value))
-      when "no overload" then Finding.new(method:, kind:, expected: error.method_types.join(" | "), given: nil)
-      else Finding.new(method:, kind:, expected: error.method_type.to_s, given: nil)
-      end
+      name = nil #: String?
+      expected, given =
+        case kind
+        when "argument"
+          name = argument_name(subject, error.param)
+          [error.param.type.to_s, Shape.of(error.value)]
+        when "return" then [error.type.to_s, Shape.of(error.value)]
+        when "no overload" then [error.method_types.join(" | "), nil]
+        else [error.method_type.to_s, nil]
+        end
+      Finding.new(method: subject.label, kind:, name:, expected:, given:, at: subject.at, from:, entered:)
+    end
+
+    # The method's own name for the parameter the checker found wrong. The
+    # checker hands back the signature's parameter, which has a name only
+    # where the signature gives one, and two keywords of one type look the same.
+    #: (Subject subject, untyped param) -> String?
+    def argument_name(subject, param)
+      function = subject.method.defs.first.type.type
+      keyword, = function.required_keywords.merge(function.optional_keywords).find { |_, declared| declared.equal?(param) }
+      return keyword.to_s if keyword
+      return subject.parameters.find { |kind, _| kind == :keyrest }&.last&.to_s if function.rest_keywords.equal?(param)
+
+      declared = function.required_positionals + function.optional_positionals + [function.rest_positionals].compact + function.trailing_positionals
+      locals = subject.parameters.filter_map { |kind, local| local if POSITIONAL.include?(kind) }
+      index = declared.index { _1.equal?(param) }
+      (index && locals[index] || param.name)&.to_s
     end
   end
 end

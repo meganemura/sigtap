@@ -1,0 +1,5 @@
+module Chain
+  def self.send_out: (String parcel) -> Integer
+  def self.weigh: (String parcel) -> Integer
+  def self.label: (String parcel, ?out: IO, ?err: IO) -> nil
+end

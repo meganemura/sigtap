@@ -17,12 +17,17 @@ module Sigtap
       reset
     end
 
+    # How many lines a finding keeps of those that called the method.
+    SITES = 3
+
     #: (Finding finding) -> void
     def add(finding)
       own do
-        row = (@findings[[finding.method, finding.kind, finding.expected]] ||= { given: Hash.new, count: 0 })
+        row = (@findings[[finding.method, finding.kind, finding.name, finding.expected]] ||= blank(finding.at))
         row[:given][finding.given] = true if finding.given
         row[:count] += 1
+        keep(row[:from], finding.from)
+        keep(row[:entered], finding.entered)
       end
     end
 
@@ -42,7 +47,10 @@ module Sigtap
     #: (?Array[Hash[String, untyped]] more) -> void
     def write(more = [])
       rows = own do
-        @findings.map { |(method, kind, expected), row| { "finding" => { "method" => method, "kind" => kind, "expected" => expected, "given" => row[:given].keys.sort, "count" => row[:count] } } } +
+        @findings.map do |(method, kind, name, expected), row|
+          { "finding" => { "method" => method, "kind" => kind, "name" => name, "expected" => expected, "given" => row[:given].keys.sort,
+                           "count" => row[:count], "at" => row[:at], "from" => row[:from], "entered" => row[:entered] } }
+        end +
           @troubles.keys.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
           more + [{ "counts" => @counts.transform_keys(&:to_s) }]
       end
@@ -52,10 +60,23 @@ module Sigtap
 
     private
 
+    #: (String? at) -> { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }
+    def blank(at)
+      given = {} #: Hash[String, bool]
+      from = [] #: Array[String]
+      entered = [] #: Array[String]
+      { given:, count: 0, at:, from:, entered: }
+    end
+
+    #: (Array[String] sites, String? site) -> void
+    def keep(sites, site)
+      sites << site if site && sites.size < SITES && !sites.include?(site)
+    end
+
     #: () -> void
     def reset
       @pid = Process.pid
-      @findings = {} #: Hash[[String, String, String], { given: Hash[String, bool], count: Integer }]
+      @findings = {} #: Hash[[String, String, String?, String], { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }]
       @troubles = {} #: Hash[[String, String], bool]
       @counts = Hash.new(0) #: Hash[Symbol, Integer]
     end

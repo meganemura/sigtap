@@ -21,23 +21,25 @@ module Sigtap
                   | (?index: Integer?, ?where: String, ?declared: String, ?unseen: Array[untyped]) -> instance
     end
 
-    class Watch < Struct[String | Array[Slot] | Integer]
+    class Watch < Struct[String | String? | Array[Slot] | Integer]
       attr_accessor label(): String
+
+      attr_accessor at(): String?
 
       attr_accessor slots(): Array[Slot]
 
       attr_accessor calls(): Integer
 
-      def self.new: (?String label, ?Array[Slot] slots, ?Integer calls) -> instance
-                  | (?label: String, ?slots: Array[Slot], ?calls: Integer) -> instance
+      def self.new: (?String label, ?String? at, ?Array[Slot] slots, ?Integer calls) -> instance
+                  | (?label: String, ?at: String?, ?slots: Array[Slot], ?calls: Integer) -> instance
     end
 
     # : () -> void
     def initialize: () -> void
 
     # Takes a method whose signature has one overload, and says whether it has such a place.
-    # : (untyped key, String label, untyped method, Array[[Symbol, Symbol]] parameters) -> bool
-    def add: (untyped key, String label, untyped method, Array[[ Symbol, Symbol ]] parameters) -> bool
+    # : (untyped key, String label, String? at, untyped method, Array[[Symbol, Symbol]] parameters) -> bool
+    def add: (untyped key, String label, String? at, untyped method, Array[[ Symbol, Symbol ]] parameters) -> bool
 
     # True while calls of the method can still tell something new.
     # : (untyped key) -> bool

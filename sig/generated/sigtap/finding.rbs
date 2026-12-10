@@ -4,20 +4,31 @@ module Sigtap
   # One way a method was used that its signature does not allow. Two calls
   # that break the same expectation of the same method are one finding;
   # `given` is the shape that broke it, or nil where no single value did.
+  # `name` is the parameter of an argument. `at` is where the method is
+  # defined, `from` the line that called it, and `entered` the first line
+  # outside the checked code on the way there, when `from` is checked code.
   class Finding < Data
     attr_reader method(): String
 
     attr_reader kind(): String
 
+    attr_reader name(): String?
+
     attr_reader expected(): String
 
     attr_reader given(): String?
 
-    def self.new: (String method, String kind, String expected, String? given) -> instance
-                | (method: String, kind: String, expected: String, given: String?) -> instance
+    attr_reader at(): String?
 
-    def self.members: () -> [ :method, :kind, :expected, :given ]
+    attr_reader from(): String?
 
-    def members: () -> [ :method, :kind, :expected, :given ]
+    attr_reader entered(): String?
+
+    def self.new: (String method, String kind, String? name, String expected, String? given, String? at, String? from, String? entered) -> instance
+                | (method: String, kind: String, name: String?, expected: String, given: String?, at: String?, from: String?, entered: String?) -> instance
+
+    def self.members: () -> [ :method, :kind, :name, :expected, :given, :at, :from, :entered ]
+
+    def members: () -> [ :method, :kind, :name, :expected, :given, :at, :from, :entered ]
   end
 end

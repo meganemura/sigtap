@@ -21,14 +21,25 @@ gem "sigtap", group: :test, require: false
 ```console
 $ bundle exec sigtap run -- bundle exec rake test
 ...
-Shop::Cart#add: argument expected ::Integer, given Float (1 check)
+Shop::Cart#add: argument price expected ::Integer, given Float (1 check)
+  at lib/shop/cart.rb:9, called from visit.rb:10
 Shop::Cart#total: return expected ::Integer, given Float (1 check)
-Shop::Pricing.discount: argument expected ::String, given nil (1 check)
+  at lib/shop/cart.rb:14, called from visit.rb:11
+Shop::Pricing.discount: argument code expected ::String, given nil (1 check)
+  at lib/shop/pricing.rb:5, called from visit.rb:14
 Shop::Pricing.label: return expected ::String, given nil (1 check)
+  at lib/shop/pricing.rb:9, called from visit.rb:16
 4 findings: 7 methods of 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
 ```
 
-The command runs as it always does, and its exit status is the status of `sigtap run`. The report follows its output. Each line is a question for the reader: is the code wrong, or the signature?
+The command runs as it always does, and its exit status is the status of `sigtap run`. The report follows its output. Each finding is a question for the reader: is the code wrong, or the signature?
+
+The line under a finding says where to look: where the method is defined, and up to three lines that made the call. When the caller is checked code itself, `entered from` names the first line of the project outside the checked code on the way there, which is the test or the script that started it:
+
+```
+Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 checks)
+  at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
+```
 
 sigtap watches every Ruby process the command starts, and adds up what each one saw.
 
@@ -50,9 +61,9 @@ A signature can be right and still too wide: `String?` where nil never arrives, 
 ```console
 $ bundle exec sigtap run --narrow -- bundle exec rake test
 ...
-narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls)
-narrow: Depot.find: argument note is ::String?, never ::String (4 calls)
-narrow: Depot.find: return is ::String?, never nil (4 calls)
+narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls) at lib/depot.rb:5
+narrow: Depot.find: argument note is ::String?, never ::String (4 calls) at lib/depot.rb:5
+narrow: Depot.find: return is ::String?, never nil (4 calls) at lib/depot.rb:5
 ```
 
 A line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it.

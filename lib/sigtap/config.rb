@@ -38,6 +38,7 @@ module Sigtap
       @dir = dir
       @narrow = narrow
       @checked = scope.checked.map { File.join(File.expand_path(_1, root), "") } #: Array[String]
+      @home = File.join(root, "") #: String
     end
 
     #: () -> Array[String]
@@ -49,8 +50,31 @@ module Sigtap
     def watch_class?(name, path)
       return false if path.nil? || skips.include?(name)
 
+      checked?(path)
+    end
+
+    #: (String path) -> bool
+    def checked?(path)
       full = File.expand_path(path)
       @checked.any? { full.start_with?(_1) } && !full.start_with?(OWN)
+    end
+
+    # True for the project's files that Steep does not check: its tests, its scripts.
+    #: (String path) -> bool
+    def beside_checked?(path)
+      full = File.expand_path(path)
+      full.start_with?(@home) && !checked?(full)
+    end
+
+    # A file as a report names it: by its place in the project, or in its gem.
+    # A report is read on another machine, where the full path means nothing.
+    #: (String path) -> String
+    def place(path)
+      full = File.expand_path(path)
+      if full.start_with?(@home) then full.delete_prefix(@home)
+      elsif (cut = full.rindex("/gems/")) then full[(cut + 6)..].to_s
+      else full
+      end
     end
   end
 end

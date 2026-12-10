@@ -33,5 +33,17 @@ module Sigtap
     # code the signatures are held to, and never a gem a stub describes.
     # : (String name, String? path) -> bool
     def watch_class?: (String name, String? path) -> bool
+
+    # : (String path) -> bool
+    def checked?: (String path) -> bool
+
+    # True for the project's files that Steep does not check: its tests, its scripts.
+    # : (String path) -> bool
+    def beside_checked?: (String path) -> bool
+
+    # A file as a report names it: by its place in the project, or in its gem.
+    # A report is read on another machine, where the full path means nothing.
+    # : (String path) -> String
+    def place: (String path) -> String
   end
 end

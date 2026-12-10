@@ -8,6 +8,9 @@ module Sigtap
     # : (String dir) -> void
     def initialize: (String dir) -> void
 
+    # How many lines a finding keeps of those that called the method.
+    SITES: ::Integer
+
     # : (Finding finding) -> void
     def add: (Finding finding) -> void
 
@@ -24,6 +27,12 @@ module Sigtap
     def write: (?Array[Hash[String, untyped]] more) -> void
 
     private
+
+    # : (String? at) -> { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }
+    def blank: (String? at) -> { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }
+
+    # : (Array[String] sites, String? site) -> void
+    def keep: (Array[String] sites, String? site) -> void
 
     # : () -> void
     def reset: () -> void

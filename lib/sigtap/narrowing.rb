@@ -20,6 +20,7 @@ module Sigtap
 
     Watch = Struct.new(
       :label, #: String
+      :at,    #: String?
       :slots, #: Array[Slot]
       :calls  #: Integer
     )
@@ -31,8 +32,8 @@ module Sigtap
     end
 
     # Takes a method whose signature has one overload, and says whether it has such a place.
-    #: (untyped key, String label, untyped method, Array[[Symbol, Symbol]] parameters) -> bool
-    def add(key, label, method, parameters)
+    #: (untyped key, String label, String? at, untyped method, Array[[Symbol, Symbol]] parameters) -> bool
+    def add(key, label, at, method, parameters)
       return false unless method.defs.size == 1
 
       function = method.defs.first.type.type
@@ -41,7 +42,7 @@ module Sigtap
       slots = argument_slots(function, parameters)
       result = slot(nil, "return", function.return_type)
       slots << result if result
-      @watches[key] = Watch.new(label:, slots:, calls: 0) unless slots.empty?
+      @watches[key] = Watch.new(label:, at:, slots:, calls: 0) unless slots.empty?
       !slots.empty?
     end
 
@@ -71,7 +72,7 @@ module Sigtap
       @watches.each_value.select { _1.calls.positive? }.flat_map do |watch|
         watch.slots.map do |slot|
           { "narrow" => { "method" => watch.label, "where" => slot.where, "declared" => slot.declared,
-                          "unseen" => slot.unseen.map(&:to_s), "calls" => watch.calls } }
+                          "unseen" => slot.unseen.map(&:to_s), "calls" => watch.calls, "at" => watch.at } }
         end
       end
     end

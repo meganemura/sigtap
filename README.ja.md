@@ -23,16 +23,30 @@ gem "sigtap", group: :test, require: false
 ```console
 $ bundle exec sigtap run -- bundle exec rake test
 ...
-Shop::Cart#add: argument expected ::Integer, given Float (1 check)
+Shop::Cart#add: argument price expected ::Integer, given Float (1 check)
+  at lib/shop/cart.rb:9, called from visit.rb:10
 Shop::Cart#total: return expected ::Integer, given Float (1 check)
-Shop::Pricing.discount: argument expected ::String, given nil (1 check)
+  at lib/shop/cart.rb:14, called from visit.rb:11
+Shop::Pricing.discount: argument code expected ::String, given nil (1 check)
+  at lib/shop/pricing.rb:5, called from visit.rb:14
 Shop::Pricing.label: return expected ::String, given nil (1 check)
+  at lib/shop/pricing.rb:9, called from visit.rb:16
 4 findings: 7 methods of 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
 ```
 
 コマンドはいつもどおりに動き、その終了ステータスが `sigtap run` の終了ステータスになります。
 レポートはコマンドの出力のあとに出ます。
-1 行ごとに、コードが違うのか、シグネチャが違うのかを読む人が決めます。
+ずれ 1 つごとに、コードが違うのか、シグネチャが違うのかを読む人が決めます。
+
+ずれの下の行は、どこを見ればよいかを示します。
+メソッドが定義されている場所と、それを呼んだ行(3 つまで)です。
+呼び出し元が検査対象のコード自身のときは、そこへ来るまでの道で、検査対象の外にあるプロジェクトの最初の行を `entered from` で示します。
+呼び出しを始めたテストやスクリプトの行です。
+
+```
+Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 checks)
+  at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
+```
 
 sigtap は、コマンドが起動したすべての Ruby プロセスを見て、それぞれが見たものを足し合わせます。
 
@@ -56,9 +70,9 @@ nil が一度も来ない `String?` や、どの呼び出し側も String を渡
 ```console
 $ bundle exec sigtap run --narrow -- bundle exec rake test
 ...
-narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls)
-narrow: Depot.find: argument note is ::String?, never ::String (4 calls)
-narrow: Depot.find: return is ::String?, never nil (4 calls)
+narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls) at lib/depot.rb:5
+narrow: Depot.find: argument note is ::String?, never ::String (4 calls) at lib/depot.rb:5
+narrow: Depot.find: return is ::String?, never nil (4 calls) at lib/depot.rb:5
 ```
 
 1 行は証拠で、どうするかは読む人が決めます。

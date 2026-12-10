@@ -21,10 +21,14 @@ class RunTest < Minitest::Test
 
     assert_equal <<~TEXT, out
       visited
-      Shop::Cart#add: argument expected ::Integer, given Float (1 check)
+      Shop::Cart#add: argument price expected ::Integer, given Float (1 check)
+        at lib/shop/cart.rb:9, called from visit.rb:10
       Shop::Cart#total: return expected ::Integer, given Float (1 check)
-      Shop::Pricing.discount: argument expected ::String, given nil (1 check)
+        at lib/shop/cart.rb:14, called from visit.rb:11
+      Shop::Pricing.discount: argument code expected ::String, given nil (1 check)
+        at lib/shop/pricing.rb:5, called from visit.rb:14
       Shop::Pricing.label: return expected ::String, given nil (1 check)
+        at lib/shop/pricing.rb:9, called from visit.rb:16
       4 findings: 7 methods of 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
     TEXT
     assert_equal "", err
@@ -34,7 +38,7 @@ class RunTest < Minitest::Test
   def test_all_checks_every_call
     out, = sigtap("shop", "run", "--sample", "all", "--", RbConfig.ruby, "visit.rb")
 
-    assert_includes out, "Shop::Pricing.discount: argument expected ::String, given nil (3 checks)"
+    assert_includes out, "Shop::Pricing.discount: argument code expected ::String, given nil (3 checks)"
     assert_includes out, "13 of 13 calls checked"
   end
 
@@ -75,7 +79,8 @@ class RunTest < Minitest::Test
     entries = out.lines.drop(1).map { JSON.parse(_1) }
 
     assert_equal(
-      { "finding" => { "method" => "Shop::Cart#add", "kind" => "argument", "expected" => "::Integer", "given" => ["Float"], "count" => 1 } },
+      { "finding" => { "method" => "Shop::Cart#add", "kind" => "argument", "name" => "price", "expected" => "::Integer", "given" => ["Float"],
+                       "count" => 1, "at" => "lib/shop/cart.rb:9", "from" => ["visit.rb:10"], "entered" => [] } },
       entries.first
     )
     assert_equal(
@@ -88,7 +93,7 @@ class RunTest < Minitest::Test
     Dir.mktmpdir do |dir|
       out, = sigtap("shop", "run", "--dir", dir, "--", RbConfig.ruby, "two_visits.rb")
       # The child starts with the parent's rows and must not write them again.
-      assert_includes out, "Shop::Pricing.discount: argument expected ::String, given nil (1 check)"
+      assert_includes out, "Shop::Pricing.discount: argument code expected ::String, given nil (1 check)"
       assert_includes out, "Shop::Pricing.label: return expected ::String, given nil (1 check)"
       assert_includes out, "in 2 processes"
 
@@ -104,8 +109,10 @@ class RunTest < Minitest::Test
     assert_equal <<~TEXT, out
       price
       4
-      Plain.twice: argument expected ::String, given Integer (1 check)
+      Plain.twice: argument text expected ::String, given Integer (1 check)
+        at lib/label.rb:9, called from lib/label.rb:13
       Plain.twice: return expected ::String, given Integer (1 check)
+        at lib/label.rb:9, called from lib/label.rb:13
       2 findings: 2 methods of 2 classes watched in 1 process, 2 of 2 calls checked, 0 methods released
     TEXT
   end
@@ -119,10 +126,29 @@ class RunTest < Minitest::Test
     # Ruby 3.3 names the caller `main`, later ones `Object#main`.
     assert_match(/\A(Object#)?main\nthrown\nrefused\n/, plain)
     assert_equal <<~TEXT, out.delete_prefix(plain)
-      Edges.greet: argument expected ::String, given Symbol (1 check)
-      Edges.greet: argument expected bool, given nil (1 check)
-      Edges::Box#large: argument expected ::Integer, given Symbol (1 check)
+      Edges.greet: argument loud expected bool, given nil (1 check)
+        at lib/edges.rb:16, called from lib/edges.rb:44
+      Edges.greet: argument name expected ::String, given Symbol (1 check)
+        at lib/edges.rb:16, called from lib/edges.rb:45
+      Edges::Box#large: argument count expected ::Integer, given Symbol (1 check)
+        at lib/edges.rb:31, called from lib/edges.rb:49
       3 findings: 16 methods of 2 classes watched in 1 process, 13 of 13 calls checked, 0 methods released
+    TEXT
+  end
+
+  # `ship.rb` stands beside the checked code, as a test does.
+  def test_a_finding_names_the_parameter_and_the_lines_that_led_to_the_call
+    out, = sigtap("chain", "run", "--sample", "all", "--", RbConfig.ruby, "ship.rb")
+
+    assert_equal <<~TEXT, out
+      book
+      Chain.label: argument err expected ::IO, given StringIO (1 check)
+        at lib/chain.rb:10, called from ship.rb:9
+      Chain.send_out: argument parcel expected ::String, given Array[Integer] (2 checks)
+        at lib/chain.rb:6, called from ship.rb:7, ship.rb:8
+      Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 checks)
+        at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
+      3 findings: 3 methods of 1 classes watched in 1 process, 5 of 5 calls checked, 0 methods released
     TEXT
   end
 
@@ -138,9 +164,9 @@ class RunTest < Minitest::Test
 
     # `size` takes a String and an Array, as its signature says, so it has no line.
     assert_equal <<~TEXT, out
-      narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls)
-      narrow: Depot.find: argument note is ::String?, never ::String (4 calls)
-      narrow: Depot.find: return is ::String?, never nil (4 calls)
+      narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls) at lib/depot.rb:5
+      narrow: Depot.find: argument note is ::String?, never ::String (4 calls) at lib/depot.rb:5
+      narrow: Depot.find: return is ::String?, never nil (4 calls) at lib/depot.rb:5
       0 findings: 2 methods of 1 classes watched in 1 process, 3 of 6 calls checked, 0 methods released
     TEXT
     assert_equal 0, status

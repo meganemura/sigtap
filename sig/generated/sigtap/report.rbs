@@ -2,12 +2,14 @@
 
 module Sigtap
   # The union of what every process of a run wrote: findings by method, kind,
-  # and expected type, with the shapes that broke each one.
+  # parameter, and expected type, with the shapes that broke each one.
   class Report
     class Row < Data
       attr_reader method(): String
 
       attr_reader kind(): String
+
+      attr_reader name(): String?
 
       attr_reader expected(): String
 
@@ -15,12 +17,18 @@ module Sigtap
 
       attr_reader count(): Integer
 
-      def self.new: (String method, String kind, String expected, Array[String] given, Integer count) -> instance
-                  | (method: String, kind: String, expected: String, given: Array[String], count: Integer) -> instance
+      attr_reader at(): String?
 
-      def self.members: () -> [ :method, :kind, :expected, :given, :count ]
+      attr_reader from(): Array[String]
 
-      def members: () -> [ :method, :kind, :expected, :given, :count ]
+      attr_reader entered(): Array[String]
+
+      def self.new: (String method, String kind, String? name, String expected, Array[String] given, Integer count, String? at, Array[String] from, Array[String] entered) -> instance
+                  | (method: String, kind: String, name: String?, expected: String, given: Array[String], count: Integer, at: String?, from: Array[String], entered: Array[String]) -> instance
+
+      def self.members: () -> [ :method, :kind, :name, :expected, :given, :count, :at, :from, :entered ]
+
+      def members: () -> [ :method, :kind, :name, :expected, :given, :count, :at, :from, :entered ]
     end
 
     # A type a signature allows that no call used, in any process.
@@ -35,12 +43,14 @@ module Sigtap
 
       attr_reader calls(): Integer
 
-      def self.new: (String method, String where, String declared, Array[String] unseen, Integer calls) -> instance
-                  | (method: String, where: String, declared: String, unseen: Array[String], calls: Integer) -> instance
+      attr_reader at(): String?
 
-      def self.members: () -> [ :method, :where, :declared, :unseen, :calls ]
+      def self.new: (String method, String where, String declared, Array[String] unseen, Integer calls, String? at) -> instance
+                  | (method: String, where: String, declared: String, unseen: Array[String], calls: Integer, at: String?) -> instance
 
-      def members: () -> [ :method, :where, :declared, :unseen, :calls ]
+      def self.members: () -> [ :method, :where, :declared, :unseen, :calls, :at ]
+
+      def members: () -> [ :method, :where, :declared, :unseen, :calls, :at ]
     end
 
     attr_reader rows: Array[Row]
@@ -69,6 +79,11 @@ module Sigtap
     def to_json_lines: () -> String
 
     private
+
+    # The break on one line, and under it where to look: the method, the
+    # lines that called it, and the lines outside the checked code that led there.
+    # : (Row row) -> Array[String]
+    def finding_lines: (Row row) -> Array[String]
 
     # : () -> String
     def summary: () -> String
