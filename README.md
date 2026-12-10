@@ -29,7 +29,7 @@ Shop::Pricing.discount: argument code expected ::String, given nil (1 check)
   at lib/shop/pricing.rb:5, called from visit.rb:14
 Shop::Pricing.label: return expected ::String, given nil (1 check)
   at lib/shop/pricing.rb:9, called from visit.rb:16
-4 findings: 7 methods of 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
+4 findings: 7 methods of 2 classes watched in 1 process, 9 of 13 calls checked
 ```
 
 The command runs as it always does, and its exit status is the status of `sigtap run`. The report follows its output. Each finding is a question for the reader: is the code wrong, or the signature?
@@ -51,8 +51,9 @@ sigtap watches every Ruby process the command starts, and adds up what each one 
   - `--narrow`: also list the types a signature allows and no call used. See below.
   - `--fail`: exit 1 when the command passed and the report is not empty.
   - `--json`: print the report as JSON lines.
+  - `--methods`: print every method by name in place of the report: the ones that were watched, and the ones that were not, each with its reason.
   - `--dir DIR`: keep the file each process wrote in DIR.
-- `sigtap report DIR [--json]` prints the report of a folder that `run --dir` left. It exits 1 when the report is not empty.
+- `sigtap report DIR [--json] [--methods]` prints the report of a folder that `run --dir` left. It exits 1 when the report is not empty.
 
 ## Signatures that allow more than the calls use
 
@@ -75,11 +76,30 @@ sigtap looks at the arguments and the return value of a method whose signature h
 
 A method is watched when its class body is in a folder the `Steepfile` checks (`check "lib"`), a signature folder (`signature "sig"`) declares it, and it is written in Ruby. Without a `Steepfile`, the folders are `lib` and `sig`. A method marked `%a{rbs:test:skip}` in its signature is left alone.
 
-A `not watched:` line names what sigtap could not look at, and why. The code runs on either way. Signatures that do not load are one such line, and then nothing is watched.
+A class made with no body (`Tag = Data.define(:name) do ... end`, `Struct.new`, `Class.new`) is watched when the body of the class around it ends.
+
+The report says what the signatures describe and sigtap did not look at:
+
+```
+not watched: 3 methods run in C (attr_reader and its like, members of a Data or a Struct)
+not watched: 2 methods have a parameter with no name
+not watched: 1 class with signatures was not loaded
+5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
+```
+
+`--methods` names each of them, and each method that was watched:
+
+```
+watched: Edges::Tag#shout
+not watched: Edges::Box#content: runs in C
+not watched: Edges::Ghost: was not loaded
+```
+
+A `not watched:` line with a name and an error is something that went wrong while sigtap looked: signatures that do not load are one such line, and then nothing is watched. The code runs on either way.
 
 ## Limits
 
-- **A method Ruby does not run as Ruby code is not watched.** `attr_reader`, `attr_writer`, and the members of a `Data` or a `Struct` are such methods. So is a method whose parameters have no name (`*`, `**`, `...`, a destructured parameter).
+- **A method Ruby does not run as Ruby code is not watched.** `attr_reader`, `attr_writer`, and the members of a `Data` or a `Struct` are such methods. So is a method whose parameters have no name (`*`, `**`, `...`, a destructured parameter). The report counts them, and `--methods` names them.
 - **A block is not seen.** sigtap checks the arguments and the return value of a call, and not what the method yields or what the block returns.
 - **A nil in an optional parameter may be the default.** A trace sees a parameter after its default is in. When the default is written as a value that is never nil (`loud: false`), a nil there is the caller's and is checked. Otherwise (`greeting = nil`, `limit = default_limit`) a nil is taken as "not given".
 - **A nil after a throw is not checked.** A method that leaves by `raise` or `throw` returns nil to a trace. sigtap counts each raise and each rescue clause that takes one, so it tells a raise that ends the call from a nil the method returned after a rescue of its own. Ruby tells a trace nothing of a `throw` or a `catch`: when a throw happened while the method ran and it returned nil, sigtap checks its arguments only. The same holds after a raise that C code took with no rescue clause, or that an `ensure` ended with a `return`.

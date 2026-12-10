@@ -43,7 +43,7 @@ module Sigtap
 
     #: () -> void
     def self.finish
-      @ledger&.write(@tap&.narrowings || [])
+      @ledger&.write(@tap&.rows || [])
     end
 
     @waiting = TracePoint.new(:end) do |tp|

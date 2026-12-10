@@ -32,7 +32,7 @@ module Sigtap
     # : (Array[String] argv) -> Integer
     def report: (Array[String] argv) -> Integer
 
-    # : (Report report, bool? json) -> void
-    def print: (Report report, bool? json) -> void
+    # : (Report report, Hash[Symbol, untyped] options) -> void
+    def print: (Report report, Hash[Symbol, untyped] options) -> void
   end
 end

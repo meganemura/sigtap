@@ -43,6 +43,24 @@ module Sigtap
       own { @counts[what] += 1 }
     end
 
+    # A method that is watched, by the name a finding gives it.
+    #: (String label) -> void
+    def watched(label)
+      own { @watched[label] = true }
+    end
+
+    # A method the signatures describe and sigtap does not look at, and why.
+    #: (String label, String why) -> void
+    def unwatched(label, why)
+      own { @unwatched[label] = why }
+    end
+
+    # A watched method that sampling let go: its later calls are not seen.
+    #: (String label) -> void
+    def released(label)
+      own { @released[label] = true }
+    end
+
     # `more` is rows of another kind that the process has to say.
     #: (?Array[Hash[String, untyped]] more) -> void
     def write(more = [])
@@ -52,7 +70,8 @@ module Sigtap
                            "count" => row[:count], "at" => row[:at], "from" => row[:from], "entered" => row[:entered] } }
         end +
           @troubles.keys.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
-          more + [{ "counts" => @counts.transform_keys(&:to_s) }]
+          more + [{ "watched" => @watched.keys }, { "unwatched" => @unwatched }, { "released" => @released.keys },
+                  { "counts" => @counts.transform_keys(&:to_s) }]
       end
       FileUtils.mkdir_p(@dir)
       File.write(File.join(@dir, "#{Process.pid}-#{SecureRandom.hex(4)}.jsonl"), rows.map { JSON.generate(_1) }.join("\n") + "\n")
@@ -79,6 +98,9 @@ module Sigtap
       @findings = {} #: Hash[[String, String, String?, String], { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }]
       @troubles = {} #: Hash[[String, String], bool]
       @counts = Hash.new(0) #: Hash[Symbol, Integer]
+      @watched = {} #: Hash[String, bool]
+      @unwatched = {} #: Hash[String, String]
+      @released = {} #: Hash[String, bool]
     end
 
     # A forked child starts with its parent's rows, which the parent writes

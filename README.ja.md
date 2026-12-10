@@ -31,7 +31,7 @@ Shop::Pricing.discount: argument code expected ::String, given nil (1 check)
   at lib/shop/pricing.rb:5, called from visit.rb:14
 Shop::Pricing.label: return expected ::String, given nil (1 check)
   at lib/shop/pricing.rb:9, called from visit.rb:16
-4 findings: 7 methods of 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
+4 findings: 7 methods of 2 classes watched in 1 process, 9 of 13 calls checked
 ```
 
 コマンドはいつもどおりに動き、その終了ステータスが `sigtap run` の終了ステータスになります。
@@ -58,8 +58,9 @@ sigtap は、コマンドが起動したすべての Ruby プロセスを見て�
   - `--narrow`: シグネチャが許しているのに、どの呼び出しも使わなかった型も並べます。下の節を見てください。
   - `--fail`: コマンドが成功し、レポートが空でないときに 1 で終わります。
   - `--json`: レポートを JSON Lines で出します。
+  - `--methods`: レポートの代わりに、すべてのメソッドを名前で出します。見たメソッドと、見なかったメソッドとその理由です。
   - `--dir DIR`: 各プロセスが書いたファイルを DIR に残します。
-- `sigtap report DIR [--json]` は、`run --dir` が残したフォルダのレポートを出します。レポートが空でないときは 1 で終わります。
+- `sigtap report DIR [--json] [--methods]` は、`run --dir` が残したフォルダのレポートを出します。レポートが空でないときは 1 で終わります。
 
 ## 呼び出しが使うより広いシグネチャ
 
@@ -93,13 +94,32 @@ raise で終わった呼び出しは何も返していないので、戻り値�
 `Steepfile` がないときのフォルダは `lib` と `sig` です。
 シグネチャに `%a{rbs:test:skip}` が付いたメソッドは見ません。
 
-`not watched:` の行は、sigtap が見られなかったものと、その理由です。
-どちらの場合もコードはそのまま動きます。
+本体のないクラス(`Tag = Data.define(:name) do ... end`、`Struct.new`、`Class.new`)は、それを囲むクラスの本体が終わったときに見始めます。
+
+レポートは、シグネチャに書いてあるのに sigtap が見なかったものも出します。
+
+```
+not watched: 3 methods run in C (attr_reader and its like, members of a Data or a Struct)
+not watched: 2 methods have a parameter with no name
+not watched: 1 class with signatures was not loaded
+5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
+```
+
+`--methods` は、その 1 つ 1 つと、見たメソッドの 1 つ 1 つを名前で出します。
+
+```
+watched: Edges::Tag#shout
+not watched: Edges::Box#content: runs in C
+not watched: Edges::Ghost: was not loaded
+```
+
+名前とエラーが付いた `not watched:` の行は、sigtap が見ている途中でうまくいかなかったものです。
 シグネチャが読み込めないときもこの行が出て、そのときは何も見ません。
+どちらの場合もコードはそのまま動きます。
 
 ## 限界
 
-- **Ruby のコードとして動かないメソッドは見ません。** `attr_reader`、`attr_writer`、`Data` や `Struct` のメンバーがそうです。名前のない引数(`*`、`**`、`...`、分解して受ける引数)を持つメソッドも見ません。
+- **Ruby のコードとして動かないメソッドは見ません。** `attr_reader`、`attr_writer`、`Data` や `Struct` のメンバーがそうです。名前のない引数(`*`、`**`、`...`、分解して受ける引数)を持つメソッドも見ません。レポートはその数を出し、`--methods` は名前を出します。
 - **ブロックは見ません。** sigtap が検査するのは呼び出しの引数と戻り値です。メソッドがブロックに渡す値と、ブロックが返す値は検査しません。
 - **省略できる引数の nil は、既定値かもしれません。** TracePoint には、既定値が入ったあとの引数が見えます。既定値が nil にならない値で書かれているとき(`loud: false`)、そこにある nil は呼び出し側が渡したものなので検査します。それ以外(`greeting = nil`、`limit = default_limit`)の nil は「渡されなかった」と読みます。
 - **throw のあとの nil は検査しません。** `raise` や `throw` で抜けたメソッドは、TracePoint には nil を返したように見えます。sigtap は raise と、それを受けた rescue 節を数えるので、呼び出しを終わらせた raise と、メソッドが自分で rescue したあとに返した nil を見分けます。`throw` と `catch` は TracePoint に伝わりません。メソッドが動いている間に throw があり、nil が返ったときは、引数だけを検査します。C のコードが rescue 節なしで受けた raise や、`ensure` の中の `return` で終わった raise のあとも同じです。

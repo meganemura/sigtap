@@ -5,7 +5,8 @@ require "json"
 
 module Sigtap
   # The union of what every process of a run wrote: findings by method, kind,
-  # parameter, and expected type, with the shapes that broke each one.
+  # parameter, and expected type, with the shapes that broke each one, and
+  # what was watched and what was not.
   class Report
     Row = Data.define(
       :method,   #: String
@@ -30,19 +31,36 @@ module Sigtap
       :at        #: String?
     )
 
+    # Why a method or a class of the signatures was not watched: the words
+    # for one, the words for a count of one and of many, and a note.
+    REASONS = {
+      "c" => ["runs in C", "method runs in C", "methods run in C", " (attr_reader and its like, members of a Data or a Struct)"],
+      "unnamed" => ["has a parameter with no name", "method has a parameter with no name", "methods have a parameter with no name", ""],
+      "skipped" => ["is marked to skip", "method is marked to skip", "methods are marked to skip", ""],
+      "unloaded" => ["was not loaded", "class with signatures was not loaded", "classes with signatures were not loaded", ""]
+    }.freeze #: Hash[String, [String, String, String, String]]
+
     attr_reader :rows #: Array[Row]
     attr_reader :troubles #: Array[[String, String]]
     attr_reader :narrows #: Array[Narrow]
+    attr_reader :watched #: Array[String]
+    attr_reader :unwatched #: Hash[String, String]
+    attr_reader :released #: Array[String]
     attr_reader :counts #: Hash[String, Integer]
     attr_reader :processes #: Integer
 
-    #: (String dir) -> Report
-    def self.read(dir)
+    #: (Array[String] dirs) -> Report
+    def self.read(dirs)
       rows = {} #: Hash[[String, String, String?, String], Hash[String, untyped]]
       troubles = {} #: Hash[[String, String], bool]
       counts = Hash.new(0) #: Hash[String, Integer]
       narrows = {} #: Hash[[String, String, String], Hash[String, untyped]]
-      files = Dir[File.join(dir, "*.jsonl")]
+      watched = {} #: Hash[String, bool]
+      unwatched = {} #: Hash[String, String]
+      released = [] #: Array[String]
+      declared = [] #: Array[String]
+      reached = [] #: Array[String]
+      files = dirs.flat_map { Dir[File.join(_1, "*.jsonl")] }
       files.each do |file|
         File.foreach(file) do |line|
           entry = JSON.parse(line)
@@ -59,31 +77,47 @@ module Sigtap
             narrow["unseen"] &= n["unseen"]
             narrow["calls"] += n["calls"]
             narrow["left"] += n["left"].to_i
+          elsif (w = entry["watched"])
+            w.each { watched[_1] = true }
+          elsif (u = entry["unwatched"])
+            unwatched.merge!(u)
+          elsif (r = entry["released"])
+            released |= r
+          elsif (k = entry["classes"])
+            declared |= k["declared"]
+            reached |= k["reached"]
           elsif (c = entry["counts"])
             c.each { |name, n| counts[name] += n }
           end
         end
       end
+      (declared - reached).each { unwatched[_1] = "unloaded" }
       new(
         rows: rows.map { |(method, kind, name, expected), row|
           Row.new(method:, kind:, name:, expected:, given: row["given"].sort, count: row["count"], at: row["at"], from: row["from"], entered: row["entered"])
         }.sort_by { [_1.method, _1.kind, _1.name.to_s, _1.expected] },
         troubles: troubles.keys.sort,
         narrows: narrows.reject { |_, narrow| narrow["unseen"].empty? }
-          .map { |(method, where, declared), narrow|
-            Narrow.new(method:, where:, declared:, unseen: narrow["unseen"], calls: narrow["calls"], left: narrow["left"], at: narrow["at"])
+          .map { |(method, where, declared_type), narrow|
+            Narrow.new(method:, where:, declared: declared_type, unseen: narrow["unseen"], calls: narrow["calls"], left: narrow["left"], at: narrow["at"])
           }
           .sort_by { [-_1.calls, _1.method, _1.where] },
+        watched: watched.keys.sort,
+        unwatched: unwatched.reject { |label, _| watched.key?(label) }.sort.to_h,
+        released: released.sort,
         counts: counts,
         processes: files.size
       )
     end
 
-    #: (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize(rows:, troubles:, narrows:, counts:, processes:)
+    #: (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    def initialize(rows:, troubles:, narrows:, watched:, unwatched:, released:, counts:, processes:)
       @rows = rows
       @troubles = troubles
       @narrows = narrows
+      @watched = watched
+      @unwatched = unwatched
+      @released = released
       @counts = counts
       @processes = processes
     end
@@ -96,7 +130,21 @@ module Sigtap
       lines = rows.flat_map { finding_lines(_1) }
       lines += troubles.map { |subject, message| "not watched: #{subject}: #{message}" }
       lines += narrows.map { narrow_line(_1) }
+      reasons = unwatched.values.tally
+      REASONS.each do |why, (_, one, many, note)|
+        count = reasons[why] or next
+        lines << "not watched: #{count} #{count == 1 ? one : many}#{note}"
+      end
       lines << summary
+      lines.join("\n") + "\n"
+    end
+
+    # Every method by name: the ones that were watched, and the ones the
+    # signatures describe that were not, each with its reason.
+    #: () -> String
+    def to_methods_text
+      lines = watched.map { released.include?(_1) ? "watched, then let go: #{_1}" : "watched: #{_1}" }
+      lines += unwatched.map { |label, why| "not watched: #{label}: #{REASONS.fetch(why).first}" }
       lines.join("\n") + "\n"
     end
 
@@ -105,11 +153,23 @@ module Sigtap
       entries = rows.map { { "finding" => _1.to_h.transform_keys(&:to_s) } } +
         troubles.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
         narrows.map { { "narrow" => _1.to_h.transform_keys(&:to_s) } } +
-        [{ "summary" => { "findings" => rows.size, "processes" => processes }.merge(counts) }]
+        unwatched.map { |label, why| { "not_watched" => { "name" => label, "why" => REASONS.fetch(why).first } } } +
+        [{ "summary" => totals }]
       entries.map { JSON.generate(_1) }.join("\n") + "\n"
     end
 
     private
+
+    # The same keys whatever the run did, so a reader need not ask whether one is there.
+    #: () -> Hash[String, Integer]
+    def totals
+      { "findings" => rows.size, "processes" => processes, "classes" => classes, "methods" => watched.size, "not_watched" => unwatched.size,
+        "calls" => counts["calls"], "checks" => counts["checks"], "released" => released.size }
+    end
+
+    # Classes with a watched method. A module that only holds other classes is not one.
+    #: () -> Integer
+    def classes = watched.map { _1.sub(/[#.][^#.]*\z/, "") }.uniq.size
 
     # The break on one line, and under it where to look: the method, the
     # lines that called it, and the lines outside the checked code that led there.
@@ -137,8 +197,18 @@ module Sigtap
     #: () -> String
     def summary
       "#{rows.size} #{rows.size == 1 ? "finding" : "findings"}: " \
-        "#{counts["methods"]} methods of #{counts["classes"]} classes watched in #{processes} #{processes == 1 ? "process" : "processes"}, " \
-        "#{counts["checks"]} of #{counts["calls"]} calls checked, #{counts["released"]} methods released"
+        "#{watched.size} #{watched.size == 1 ? "method" : "methods"} of #{classes} #{classes == 1 ? "class" : "classes"} watched " \
+        "in #{processes} #{processes == 1 ? "process" : "processes"}, " \
+        "#{counts["checks"]} of #{counts["calls"]} calls checked#{let_go}"
+    end
+
+    # The number of calls counts no call of a method after sampling let it go,
+    # so a report that let methods go says so beside it.
+    #: () -> String
+    def let_go
+      return "" if released.empty?
+
+      ", #{released.size} #{released.size == 1 ? "method" : "methods"} let go (later calls of #{released.size == 1 ? "it" : "them"} were not seen)"
     end
   end
 end

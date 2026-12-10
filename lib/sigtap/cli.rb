@@ -12,7 +12,7 @@ module Sigtap
   class CLI
     USAGE = <<~TEXT
       Usage: sigtap run [options] -- COMMAND...
-             sigtap report DIR [--json]
+             sigtap report DIR [--json] [--methods]
 
       run options:
     TEXT
@@ -47,6 +47,7 @@ module Sigtap
         o.on("--skip NAMES", "classes and methods to leave alone: Shop::Cart,Shop::Cart#add,Shop.build") { options[:skip] = _1 }
         o.on("--dir DIR", "keep what each process wrote in DIR") { options[:dir] = _1 }
         o.on("--json", "print JSON lines") { options[:json] = true }
+        o.on("--methods", "print every method by name, watched or not, in place of the report") { options[:methods] = true }
         o.on("--fail", "exit 1 when the command passed and there is a finding") { options[:fail] = true }
         o.on("--narrow", "also list the types a signature allows and no call used") { options[:narrow] = true }
       end
@@ -67,9 +68,9 @@ module Sigtap
       Dir[File.join(dir, "*.jsonl")].each { File.delete(_1) }
       system(watching(dir, options), *command)
       status = $?&.exitstatus || 1
-      report = Report.read(dir)
+      report = Report.read([dir])
       FileUtils.remove_entry(dir) unless options[:dir]
-      print(report, options[:json])
+      print(report, options)
       status.zero? && options[:fail] && !report.clean? ? 1 : status
     rescue ArgumentError, OptionParser::ParseError => e
       @err.puts(e.message)
@@ -93,20 +94,25 @@ module Sigtap
 
     #: (Array[String] argv) -> Integer
     def report(argv)
-      json = !argv.delete("--json").nil?
+      options = { json: !argv.delete("--json").nil?, methods: !argv.delete("--methods").nil? }
       dir = argv.first
       unless dir && File.directory?(dir)
         @err.puts(run_options({}).help)
         return 2
       end
-      report = Report.read(dir)
-      print(report, json)
+      report = Report.read([dir])
+      print(report, options)
       report.clean? ? 0 : 1
     end
 
-    #: (Report report, bool? json) -> void
-    def print(report, json)
-      @out.print(json ? report.to_json_lines : report.to_text)
+    #: (Report report, Hash[Symbol, untyped] options) -> void
+    def print(report, options)
+      text =
+        if options[:methods] then report.to_methods_text
+        elsif options[:json] then report.to_json_lines
+        else report.to_text
+        end
+      @out.print(text)
     end
   end
 end

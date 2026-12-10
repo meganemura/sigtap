@@ -7,6 +7,18 @@ module Edges
   def self?.total: (*Integer numbers, **Integer options) -> Integer
   def self?.number: (String text) -> Integer
   def self?.patient: (?Array[Integer] tries) -> Integer
+  def self?.first_of: (Integer first, *Integer) -> Integer
+
+  class Tag
+    attr_reader name: String
+    def self.new: (name: String) -> Tag
+    def shout: (?String mark) -> String
+  end
+
+  # No file defines this class.
+  class Ghost
+    def haunt: () -> void
+  end
 
   class Box
     attr_reader content: Integer

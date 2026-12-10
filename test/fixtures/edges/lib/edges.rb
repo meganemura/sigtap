@@ -31,6 +31,13 @@ module Edges
   rescue RuntimeError
     retry
   end
+
+  def first_of(first, *) = first
+
+  # A class with no body that ends: it is watched when the body around it ends.
+  Tag = Data.define(:name) do
+    def shout(mark = "!") = "#{name.upcase}#{mark}"
+  end
 end
 
 class Edges::Box
@@ -61,6 +68,9 @@ puts Edges.greet(:cy, "hi")        # breaks: Symbol
 puts Edges.total(1, 2, a: 1)
 puts Edges.number("7"), Edges.number("seven").inspect # breaks: the nil is the method's own, after its rescue
 puts Edges.patient
+puts Edges.first_of(1, 2)
+tag = Edges::Tag.new(name: "tea")
+puts tag.shout, tag.shout(1)       # breaks: Integer
 box = Edges::Box.new("tea")
 puts box.open, box.unpack, box.content
 puts box.small, box.large(:two)    # breaks: Symbol

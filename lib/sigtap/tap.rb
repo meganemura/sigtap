@@ -101,13 +101,20 @@ module Sigtap
       @watched = {} #: Hash[untyped, TracePoint]
       @defaults = Defaults.new
       @narrowing = config.narrow ? Narrowing.new : nil #: Narrowing?
+      @declared = [] #: Array[String]
+      @nested = {} #: Hash[String, Array[Symbol]]
+      @reached = {} #: Hash[String, bool]
       RBS.logger_level = Logger::FATAL
       @builder = load_signatures
     end
 
-    # The rows of `--narrow` for the report, none without it.
+    # What the process has to say beside its findings: the classes its
+    # signatures give methods to and the ones whose body it saw, and the rows
+    # of `--narrow`.
     #: () -> Array[Hash[String, untyped]]
-    def narrowings = @narrowing&.rows || []
+    def rows
+      [{ "classes" => { "declared" => @declared, "reached" => @reached.keys } }] + (@narrowing&.rows || [])
+    end
 
     # A class is watched when its body ends: its methods exist by then.
     #: () -> void
@@ -129,25 +136,60 @@ module Sigtap
       type_name = RBS::TypeName.parse("::#{name}")
       return unless builder.env.module_name?(type_name)
 
-      @ledger.count(:classes) unless @watched.key?(klass)
-      @watched[klass] ||= TracePoint.new { nil }
+      @reached[name] = true
       watch(builder, klass, "#{name}#", builder.build_instance(type_name), type_name)
       watch(builder, klass.singleton_class, "#{name}.", builder.build_singleton(type_name), type_name)
+      bodiless(klass, name, path)
     rescue Exception => e # rubocop:disable Lint/RescueException
       @ledger.trouble(name || klass.inspect, e)
     end
 
     private
 
+    # A class made by `Data.define`, `Struct.new`, or `Class.new` has no body
+    # that ends. It is a constant of the class around it by the time that
+    # one's body ends, so it is watched then.
+    #: (Module klass, String name, String? path) -> void
+    def bodiless(klass, name, path)
+      @nested[name]&.each do |constant|
+        next if @reached.key?("#{name}::#{constant}") || klass.autoload?(constant) || !klass.const_defined?(constant, false)
+
+        inner = klass.const_get(constant, false)
+        class_ended(inner, path) if inner.is_a?(Module)
+      end
+    end
+
     #: () -> RBS::DefinitionBuilder?
     def load_signatures
       loader = RBS::EnvironmentLoader.new
       @config.scope.libraries.each { loader.add(library: _1, version: nil) }
       @config.signature_dirs.each { loader.add(path: Pathname(_1)) }
-      RBS::DefinitionBuilder.new(env: RBS::Environment.from_loader(loader).resolve_type_names)
+      env = RBS::Environment.from_loader(loader).resolve_type_names
+      index(env)
+      RBS::DefinitionBuilder.new(env:)
     rescue StandardError, RBS::BaseError => e
       @ledger.trouble("signatures", e)
       nil
+    end
+
+    # The classes the project's own signatures give a method to, and which
+    # class each one is a constant of.
+    #: (RBS::Environment env) -> void
+    def index(env)
+      folders = @config.signature_dirs.map { File.join(_1, "") }
+      env.class_decls.each do |type_name, entry|
+        own = false
+        entry.each_decl do |decl|
+          file = decl.location&.buffer&.name.to_s
+          own ||= folders.any? { file.start_with?(_1) } && decl.members.any?(RBS::AST::Members::MethodDefinition)
+        end
+        next unless own
+
+        @declared << type_name.to_s.delete_prefix("::")
+        around = type_name.namespace.to_s.delete_prefix("::").delete_suffix("::")
+        inner = @nested[around] || [] #: Array[Symbol]
+        @nested[around] = inner << type_name.name
+      end
     end
 
     #: (RBS::DefinitionBuilder builder, Module owner, String prefix, untyped definition, RBS::TypeName type_name) -> void
@@ -159,12 +201,17 @@ module Sigtap
       own = owner.instance_methods(false) + owner.private_instance_methods(false)
       definition.methods.each do |name, method|
         next unless own.include?(name) && method.implemented_in == type_name
-        next if method.annotations.any? { _1.string == "rbs:test:skip" } || @config.skips.include?("#{prefix}#{name}")
+
+        label = "#{prefix}#{name}"
+        next @ledger.unwatched(label, "skipped") if method.annotations.any? { _1.string == "rbs:test:skip" } || @config.skips.include?(label)
 
         body = owner.instance_method(name)
         # An alias runs the body of the method it names, and one trace sees both.
         key = [owner, body.original_name]
         next if @watched.key?(key) || body.original_name != name
+        # Ruby runs `attr_reader`, the members of a Data or a Struct, and
+        # their like in C, where a trace cannot be set.
+        next @ledger.unwatched(label, "c") unless body.source_location
 
         # An optional parameter whose default is never nil always has an
         # argument worth a check, as a required one has.
@@ -182,10 +229,10 @@ module Sigtap
         if parameters.all? { |_, local| local.to_s.match?(/\A[a-z_]/i) }
           file, line = body.source_location
           at = file && "#{@config.place(file)}:#{line}"
-          @narrowing&.add(key, "#{prefix}#{name}", at, method, parameters)
-          trace(key, body, Subject.new(label: "#{prefix}#{name}", at:, parameters:, method:, checker:))
+          @narrowing&.add(key, label, at, method, parameters)
+          trace(key, body, Subject.new(label:, at:, parameters:, method:, checker:))
         else
-          @ledger.count(:unreadable)
+          @ledger.unwatched(label, "unnamed")
         end
       end
     end
@@ -219,10 +266,10 @@ module Sigtap
       end
       tap.enable(target: body)
       @watched[key] = tap
-      @ledger.count(:methods)
+      @ledger.watched(subject.label)
     rescue ArgumentError
-      # Ruby runs `attr_reader` and its like in C, where a trace cannot be set.
-      @ledger.count(:untraceable)
+      # An `attr_reader` says where it was written and still runs in C.
+      @ledger.unwatched(subject.label, "c")
     end
 
     # `early` says the call left by a raise or a throw, and `result` is no return value.
@@ -238,7 +285,7 @@ module Sigtap
       # A method stays watched while its calls can still use a type no call has used.
       if verdict.release && !@narrowing&.pending?(key)
         @watched[key]&.disable
-        @ledger.count(:released)
+        @ledger.released(subject.label)
       end
     rescue Exception => e # rubocop:disable Lint/RescueException
       @ledger.trouble(subject.label, e)

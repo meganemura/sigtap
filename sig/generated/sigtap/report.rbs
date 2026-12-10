@@ -2,7 +2,8 @@
 
 module Sigtap
   # The union of what every process of a run wrote: findings by method, kind,
-  # parameter, and expected type, with the shapes that broke each one.
+  # parameter, and expected type, with the shapes that broke each one, and
+  # what was watched and what was not.
   class Report
     class Row < Data
       attr_reader method(): String
@@ -55,21 +56,31 @@ module Sigtap
       def members: () -> [ :method, :where, :declared, :unseen, :calls, :left, :at ]
     end
 
+    # Why a method or a class of the signatures was not watched: the words
+    # for one, the words for a count of one and of many, and a note.
+    REASONS: Hash[String, [ String, String, String, String ]]
+
     attr_reader rows: Array[Row]
 
     attr_reader troubles: Array[[ String, String ]]
 
     attr_reader narrows: Array[Narrow]
 
+    attr_reader watched: Array[String]
+
+    attr_reader unwatched: Hash[String, String]
+
+    attr_reader released: Array[String]
+
     attr_reader counts: Hash[String, Integer]
 
     attr_reader processes: Integer
 
-    # : (String dir) -> Report
-    def self.read: (String dir) -> Report
+    # : (Array[String] dirs) -> Report
+    def self.read: (Array[String] dirs) -> Report
 
-    # : (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize: (rows: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], counts: Hash[String, Integer], processes: Integer) -> void
+    # : (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    def initialize: (rows: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
 
     # : () -> bool
     def clean?: () -> bool
@@ -77,10 +88,23 @@ module Sigtap
     # : () -> String
     def to_text: () -> String
 
+    # Every method by name: the ones that were watched, and the ones the
+    # signatures describe that were not, each with its reason.
+    # : () -> String
+    def to_methods_text: () -> String
+
     # : () -> String
     def to_json_lines: () -> String
 
     private
+
+    # The same keys whatever the run did, so a reader need not ask whether one is there.
+    # : () -> Hash[String, Integer]
+    def totals: () -> Hash[String, Integer]
+
+    # Classes with a watched method. A module that only holds other classes is not one.
+    # : () -> Integer
+    def classes: () -> Integer
 
     # The break on one line, and under it where to look: the method, the
     # lines that called it, and the lines outside the checked code that led there.
@@ -94,5 +118,10 @@ module Sigtap
 
     # : () -> String
     def summary: () -> String
+
+    # The number of calls counts no call of a method after sampling let it go,
+    # so a report that let methods go says so beside it.
+    # : () -> String
+    def let_go: () -> String
   end
 end

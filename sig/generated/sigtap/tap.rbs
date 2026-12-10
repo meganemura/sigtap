@@ -91,9 +91,11 @@ module Sigtap
     # : (Config config, Ledger ledger) -> void
     def initialize: (Config config, Ledger ledger) -> void
 
-    # The rows of `--narrow` for the report, none without it.
+    # What the process has to say beside its findings: the classes its
+    # signatures give methods to and the ones whose body it saw, and the rows
+    # of `--narrow`.
     # : () -> Array[Hash[String, untyped]]
-    def narrowings: () -> Array[Hash[String, untyped]]
+    def rows: () -> Array[Hash[String, untyped]]
 
     # A class is watched when its body ends: its methods exist by then.
     # : () -> void
@@ -104,8 +106,19 @@ module Sigtap
 
     private
 
+    # A class made by `Data.define`, `Struct.new`, or `Class.new` has no body
+    # that ends. It is a constant of the class around it by the time that
+    # one's body ends, so it is watched then.
+    # : (Module klass, String name, String? path) -> void
+    def bodiless: (Module klass, String name, String? path) -> void
+
     # : () -> RBS::DefinitionBuilder?
     def load_signatures: () -> RBS::DefinitionBuilder?
+
+    # The classes the project's own signatures give a method to, and which
+    # class each one is a constant of.
+    # : (RBS::Environment env) -> void
+    def index: (RBS::Environment env) -> void
 
     # : (RBS::DefinitionBuilder builder, Module owner, String prefix, untyped definition, RBS::TypeName type_name) -> void
     def watch: (RBS::DefinitionBuilder builder, Module owner, String prefix, untyped definition, RBS::TypeName type_name) -> void

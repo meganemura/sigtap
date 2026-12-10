@@ -29,7 +29,7 @@ class RunTest < Minitest::Test
         at lib/shop/pricing.rb:5, called from visit.rb:14
       Shop::Pricing.label: return expected ::String, given nil (1 check)
         at lib/shop/pricing.rb:9, called from visit.rb:16
-      4 findings: 7 methods of 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
+      4 findings: 7 methods of 2 classes watched in 1 process, 9 of 13 calls checked
     TEXT
     assert_equal "", err
     assert_equal 0, status
@@ -49,8 +49,35 @@ class RunTest < Minitest::Test
     # `add` and `discount` are let go after two calls that repeat a shape.
     # What sampling costs: the cake's Float price comes after that and is not seen.
     refute_includes out, "Shop::Cart#add"
-    assert_includes out, "7 of 11 calls checked, 2 methods released"
+    assert_includes out, "7 of 11 calls checked, 2 methods let go (later calls of them were not seen)"
     assert_equal 0, status
+  end
+
+  def test_methods_names_each_method_and_why_one_is_not_watched
+    out, = sigtap("shop", "run", "--sample", "shapes:2", "--methods", "--", RbConfig.ruby, "visit.rb", env: { "VISITS" => "6" })
+
+    assert_equal <<~TEXT, out
+      visited
+      watched, then let go: Shop::Cart#add
+      watched: Shop::Cart#empty?
+      watched: Shop::Cart#initialize
+      watched: Shop::Cart#names
+      watched: Shop::Cart#total
+      watched, then let go: Shop::Pricing.discount
+      watched: Shop::Pricing.label
+    TEXT
+
+    out, = sigtap("edges", "run", "--methods", "--", RbConfig.ruby, "lib/edges.rb")
+
+    assert_includes out, "watched: Edges::Tag#shout\n"
+    assert_includes out, <<~TEXT
+      not watched: Edges#first_of: has a parameter with no name
+      not watched: Edges.first_of: has a parameter with no name
+      not watched: Edges::Box#content: runs in C
+      not watched: Edges::Ghost: was not loaded
+      not watched: Edges::Tag#name: runs in C
+      not watched: Edges::Tag.new: runs in C
+    TEXT
   end
 
   def test_fail_turns_a_finding_into_exit_1
@@ -63,7 +90,7 @@ class RunTest < Minitest::Test
     out, _, status = sigtap("shop", "run", "--fail", "--", RbConfig.ruby, "-e", "exit 7")
 
     assert_equal 7, status
-    assert_equal "0 findings: 0 methods of 0 classes watched in 0 processes, 0 of 0 calls checked, 0 methods released\n", out
+    assert_equal "0 findings: 0 methods of 0 classes watched in 0 processes, 0 of 0 calls checked\n", out
   end
 
   def test_a_skipped_method_and_a_skipped_class_are_left_alone
@@ -84,7 +111,7 @@ class RunTest < Minitest::Test
       entries.first
     )
     assert_equal(
-      { "summary" => { "findings" => 4, "processes" => 1, "classes" => 3, "methods" => 7, "calls" => 13, "checks" => 9 } },
+      { "summary" => { "findings" => 4, "processes" => 1, "classes" => 2, "methods" => 7, "not_watched" => 0, "calls" => 13, "checks" => 9, "released" => 0 } },
       entries.last
     )
   end
@@ -113,7 +140,7 @@ class RunTest < Minitest::Test
         at lib/label.rb:9, called from lib/label.rb:13
       Plain.twice: return expected ::String, given Integer (1 check)
         at lib/label.rb:9, called from lib/label.rb:13
-      2 findings: 2 methods of 2 classes watched in 1 process, 2 of 2 calls checked, 0 methods released
+      2 findings: 2 methods of 2 classes watched in 1 process, 2 of 2 calls checked
     TEXT
   end
 
@@ -127,14 +154,19 @@ class RunTest < Minitest::Test
     assert_match(/\A(Object#)?main\nthrown\nrefused\n/, plain)
     assert_equal <<~TEXT, out.delete_prefix(plain)
       Edges.greet: argument loud expected bool, given nil (1 check)
-        at lib/edges.rb:16, called from lib/edges.rb:59
+        at lib/edges.rb:16, called from lib/edges.rb:66
       Edges.greet: argument name expected ::String, given Symbol (1 check)
-        at lib/edges.rb:16, called from lib/edges.rb:60
+        at lib/edges.rb:16, called from lib/edges.rb:67
       Edges.number: return expected ::Integer, given nil (1 check)
-        at lib/edges.rb:20, called from lib/edges.rb:62
+        at lib/edges.rb:20, called from lib/edges.rb:69
       Edges::Box#large: argument count expected ::Integer, given Symbol (1 check)
-        at lib/edges.rb:46, called from lib/edges.rb:66
-      4 findings: 20 methods of 2 classes watched in 1 process, 16 of 16 calls checked, 0 methods released
+        at lib/edges.rb:53, called from lib/edges.rb:76
+      Edges::Tag#shout: argument mark expected ::String, given Integer (1 check)
+        at lib/edges.rb:39, called from lib/edges.rb:73
+      not watched: 3 methods run in C (attr_reader and its like, members of a Data or a Struct)
+      not watched: 2 methods have a parameter with no name
+      not watched: 1 class with signatures was not loaded
+      5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
     TEXT
   end
 
@@ -150,7 +182,7 @@ class RunTest < Minitest::Test
         at lib/chain.rb:6, called from ship.rb:7, ship.rb:8
       Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 checks)
         at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
-      3 findings: 3 methods of 1 classes watched in 1 process, 5 of 5 calls checked, 0 methods released
+      3 findings: 3 methods of 1 class watched in 1 process, 5 of 5 calls checked
     TEXT
   end
 
@@ -172,7 +204,7 @@ class RunTest < Minitest::Test
       narrow: Depot.find: argument note is ::String?, no call gave ::String (4 calls) at lib/depot.rb:5
       narrow: Depot.find: return is ::String?, no call returned nil (4 calls) at lib/depot.rb:5
       narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more did not return) at lib/depot.rb:19
-      0 findings: 4 methods of 1 classes watched in 1 process, 7 of 10 calls checked, 0 methods released
+      0 findings: 4 methods of 1 class watched in 1 process, 7 of 10 calls checked
     TEXT
     assert_equal 0, status
   end
@@ -188,7 +220,7 @@ class RunTest < Minitest::Test
     out, = sigtap("depot", "run", "--narrow", "--sample", "shapes:2", "--", RbConfig.ruby, "lib/depot.rb", env: { "VISITS" => "9" })
 
     assert_includes out, "narrow: Depot.find: return is ::String?, no call returned nil (10 calls)"
-    assert_includes out, "0 methods released"
+    refute_includes out, "let go"
   end
 
   def test_without_narrow_there_is_no_such_line

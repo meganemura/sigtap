@@ -22,6 +22,18 @@ module Sigtap
     # : (Symbol what) -> void
     def count: (Symbol what) -> void
 
+    # A method that is watched, by the name a finding gives it.
+    # : (String label) -> void
+    def watched: (String label) -> void
+
+    # A method the signatures describe and sigtap does not look at, and why.
+    # : (String label, String why) -> void
+    def unwatched: (String label, String why) -> void
+
+    # A watched method that sampling let go: its later calls are not seen.
+    # : (String label) -> void
+    def released: (String label) -> void
+
     # `more` is rows of another kind that the process has to say.
     # : (?Array[Hash[String, untyped]] more) -> void
     def write: (?Array[Hash[String, untyped]] more) -> void
