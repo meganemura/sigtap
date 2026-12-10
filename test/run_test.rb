@@ -74,9 +74,11 @@ class RunTest < Minitest::Test
       not watched: Edges#first_of: has a parameter with no name
       not watched: Edges.first_of: has a parameter with no name
       not watched: Edges::Box#content: runs in C
+      not watched: Edges::Box#note=: runs in C
       not watched: Edges::Ghost: was not loaded
       not watched: Edges::Tag#name: runs in C
       not watched: Edges::Tag.new: runs in C
+      not watched: Symbol: has no class body in the checked code
     TEXT
   end
 
@@ -154,18 +156,19 @@ class RunTest < Minitest::Test
     assert_match(/\A(Object#)?main\nthrown\nrefused\n/, plain)
     assert_equal <<~TEXT, out.delete_prefix(plain)
       Edges.greet: argument loud expected bool, given nil (1 call)
-        at lib/edges.rb:16, called from lib/edges.rb:66
-      Edges.greet: argument name expected ::String, given Symbol (1 call)
         at lib/edges.rb:16, called from lib/edges.rb:67
+      Edges.greet: argument name expected ::String, given Symbol (1 call)
+        at lib/edges.rb:16, called from lib/edges.rb:68
       Edges.number: return expected ::Integer, given nil (1 call)
-        at lib/edges.rb:20, called from lib/edges.rb:69
+        at lib/edges.rb:20, called from lib/edges.rb:70
       Edges::Box#large: argument count expected ::Integer, given Symbol (1 call)
-        at lib/edges.rb:53, called from lib/edges.rb:76
+        at lib/edges.rb:54, called from lib/edges.rb:77
       Edges::Tag#shout: argument mark expected ::String, given Integer (1 call)
-        at lib/edges.rb:39, called from lib/edges.rb:73
-      not watched: 3 methods run in C (attr_reader and its like, members of a Data or a Struct)
+        at lib/edges.rb:39, called from lib/edges.rb:74
+      not watched: 4 methods run in C (attr_reader and its like, members of a Data or a Struct)
       not watched: 2 methods have a parameter with no name
       not watched: 1 class with signatures was not loaded
+      not watched: 1 class has no class body in the checked code (a class of a library or of Ruby that the signatures describe)
       5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
     TEXT
   end

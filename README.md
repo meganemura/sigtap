@@ -81,11 +81,14 @@ A class made with no body (`Tag = Data.define(:name) do ... end`, `Struct.new`, 
 The report says what the signatures describe and sigtap did not look at:
 
 ```
-not watched: 3 methods run in C (attr_reader and its like, members of a Data or a Struct)
+not watched: 4 methods run in C (attr_reader and its like, members of a Data or a Struct)
 not watched: 2 methods have a parameter with no name
 not watched: 1 class with signatures was not loaded
+not watched: 1 class has no class body in the checked code (a class of a library or of Ruby that the signatures describe)
 5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
 ```
+
+The last of these lines is about signatures the project wrote for code that is not its own, such as a stub of a library's class in `sig-deps`. sigtap does not check those against the library.
 
 `--methods` names each of them, and each method that was watched:
 

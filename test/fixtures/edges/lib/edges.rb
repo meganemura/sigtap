@@ -42,6 +42,7 @@ end
 
 class Edges::Box
   attr_reader :content
+  attr_writer :note
 
   def initialize(content)
     @content = content

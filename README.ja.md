@@ -101,11 +101,16 @@ raise で終わった呼び出しは何も返していないので、戻り値�
 レポートは、シグネチャに書いてあるのに sigtap が見なかったものも出します。
 
 ```
-not watched: 3 methods run in C (attr_reader and its like, members of a Data or a Struct)
+not watched: 4 methods run in C (attr_reader and its like, members of a Data or a Struct)
 not watched: 2 methods have a parameter with no name
 not watched: 1 class with signatures was not loaded
+not watched: 1 class has no class body in the checked code (a class of a library or of Ruby that the signatures describe)
 5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
 ```
+
+最後の行は、プロジェクトが自分のものでないコードに書いたシグネチャの話です。
+`sig-deps` に置いた、ライブラリのクラスのスタブがそうです。
+sigtap は、そういうシグネチャをライブラリと照らし合わせません。
 
 `--methods` は、その 1 つ 1 つと、見たメソッドの 1 つ 1 つを名前で出します。
 

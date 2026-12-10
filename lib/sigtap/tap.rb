@@ -111,11 +111,13 @@ module Sigtap
     end
 
     # What the process has to say beside its findings: the classes its
-    # signatures give methods to and the ones whose body it saw, and the rows
-    # of `--narrow`.
+    # signatures give methods to, the ones whose body it saw, and the ones
+    # that exist with no body in the checked code (a library's class that the
+    # project wrote a signature for), and the rows of `--narrow`.
     #: () -> Array[Hash[String, untyped]]
     def rows
-      [{ "classes" => { "declared" => @declared, "reached" => @reached.keys } }] + (@narrowing&.rows || [])
+      elsewhere = @declared.reject { @reached.key?(_1) }.select { exists?(_1) }
+      [{ "classes" => { "declared" => @declared, "reached" => @reached.keys, "elsewhere" => elsewhere } }] + (@narrowing&.rows || [])
     end
 
     # A class is watched when its body ends: its methods exist by then.
@@ -147,6 +149,25 @@ module Sigtap
     end
 
     private
+
+    # Whether a class of that name is there. It is asked as the process
+    # ends, so it must load nothing: a constant that waits for its autoload
+    # is not there.
+    #: (String name) -> bool
+    def exists?(name)
+      around = Object #: Module
+      name.split("::").each do |constant|
+        return false if around.autoload?(constant, false) || !around.const_defined?(constant, false)
+
+        inner = around.const_get(constant, false)
+        return false unless inner.is_a?(Module)
+
+        around = inner
+      end
+      true
+    rescue Exception # rubocop:disable Lint/RescueException
+      false
+    end
 
     # A class made by `Data.define`, `Struct.new`, or `Class.new` has no body
     # that ends. It is a constant of the class around it by the time that
@@ -211,9 +232,10 @@ module Sigtap
         # An alias runs the body of the method it names, and one trace sees both.
         key = [owner, body.original_name]
         next if @watched.key?(key) || body.original_name != name
-        # Ruby runs `attr_reader`, the members of a Data or a Struct, and
-        # their like in C, where a trace cannot be set.
-        next @ledger.unwatched(label, "c") unless body.source_location
+        # Ruby runs `attr_reader`, `attr_writer`, the members of a Data or a
+        # Struct, and their like in C, where a trace cannot be set. An attr
+        # method says where it was written, so only its missing code tells.
+        next @ledger.unwatched(label, "c") unless RubyVM::InstructionSequence.of(body)
 
         # An optional parameter whose default is never nil always has an
         # argument worth a check, as a required one has.

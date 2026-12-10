@@ -37,7 +37,9 @@ module Sigtap
       "c" => ["runs in C", "method runs in C", "methods run in C", " (attr_reader and its like, members of a Data or a Struct)"],
       "unnamed" => ["has a parameter with no name", "method has a parameter with no name", "methods have a parameter with no name", ""],
       "skipped" => ["is marked to skip", "method is marked to skip", "methods are marked to skip", ""],
-      "unloaded" => ["was not loaded", "class with signatures was not loaded", "classes with signatures were not loaded", ""]
+      "unloaded" => ["was not loaded", "class with signatures was not loaded", "classes with signatures were not loaded", ""],
+      "elsewhere" => ["has no class body in the checked code", "class has no class body in the checked code",
+                      "classes have no class body in the checked code", " (a class of a library or of Ruby that the signatures describe)"]
     }.freeze #: Hash[String, [String, String, String, String]]
 
     attr_reader :rows #: Array[Row]
@@ -60,6 +62,7 @@ module Sigtap
       released = [] #: Array[String]
       declared = [] #: Array[String]
       reached = [] #: Array[String]
+      elsewhere = [] #: Array[String]
       files = dirs.flat_map { Dir[File.join(_1, "*.jsonl")] }
       files.each do |file|
         File.foreach(file) do |line|
@@ -86,12 +89,14 @@ module Sigtap
           elsif (k = entry["classes"])
             declared |= k["declared"]
             reached |= k["reached"]
+            elsewhere |= k["elsewhere"] || []
           elsif (c = entry["counts"])
             c.each { |name, n| counts[name] += n }
           end
         end
       end
-      (declared - reached).each { unwatched[_1] = "unloaded" }
+      # A class one process never loaded is still another library's class when any process had it.
+      (declared - reached).each { unwatched[_1] = elsewhere.include?(_1) ? "elsewhere" : "unloaded" }
       new(
         rows: rows.map { |(method, kind, name, expected), row|
           Row.new(method:, kind:, name:, expected:, given: row["given"].sort, count: row["count"], at: row["at"], from: row["from"], entered: row["entered"])

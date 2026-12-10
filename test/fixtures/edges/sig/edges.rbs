@@ -22,10 +22,17 @@ module Edges
 
   class Box
     attr_reader content: Integer
+    attr_writer note: String
     def initialize: (String content) -> void
     def open: () -> String
     alias unpack open
     def small: (?Integer count) -> String
     def large: (?Integer count) -> String
   end
+end
+
+# A class of Ruby's own that the project wrote a signature for. It exists,
+# and no file of the project holds its body.
+class Symbol
+  def shout: () -> String
 end
