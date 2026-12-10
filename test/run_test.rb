@@ -133,6 +133,39 @@ class RunTest < Minitest::Test
     assert_equal 0, status
   end
 
+  def test_narrow_lists_the_types_a_signature_allows_and_no_call_used
+    out, _, status = sigtap("depot", "run", "--narrow", "--", RbConfig.ruby, "lib/depot.rb")
+
+    # `size` takes a String and an Array, as its signature says, so it has no line.
+    assert_equal <<~TEXT, out
+      narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls)
+      narrow: Depot.find: argument note is ::String?, never ::String (4 calls)
+      narrow: Depot.find: return is ::String?, never nil (4 calls)
+      0 findings: 2 methods of 1 classes watched in 1 process, 3 of 6 calls checked, 0 methods released
+    TEXT
+    assert_equal 0, status
+  end
+
+  def test_a_type_one_process_used_is_used
+    out, = sigtap("depot", "run", "--narrow", "--", RbConfig.ruby, "lib/depot.rb", env: { "FORK" => "1" })
+
+    refute_includes out, "argument id"
+    assert_includes out, "narrow: Depot.find: return is ::String?, never nil (5 calls)"
+  end
+
+  def test_a_method_with_a_type_no_call_used_is_not_let_go
+    out, = sigtap("depot", "run", "--narrow", "--sample", "shapes:2", "--", RbConfig.ruby, "lib/depot.rb", env: { "VISITS" => "9" })
+
+    assert_includes out, "narrow: Depot.find: return is ::String?, never nil (10 calls)"
+    assert_includes out, "0 methods released"
+  end
+
+  def test_without_narrow_there_is_no_such_line
+    out, = sigtap("depot", "run", "--", RbConfig.ruby, "lib/depot.rb")
+
+    refute_includes out, "narrow:"
+  end
+
   def test_a_wrong_sample_is_refused_before_the_command_runs
     out, err, status = sigtap("shop", "run", "--sample", "half", "--", RbConfig.ruby, "visit.rb")
 

@@ -41,10 +41,33 @@ sigtap は、コマンドが起動したすべての Ruby プロセスを見て�
 - `sigtap run [options] -- COMMAND...` は COMMAND を見ながら動かし、レポートを出します。
   - `--sample POLICY`: `shapes:N` は、呼び出しの形がそのメソッドで初めてのときだけ検査し、同じ形の呼び出しが N 回続いたらそのメソッドを手放します。`shapes:0` は手放しません。`all` はすべての呼び出しを検査します。既定は `shapes:100` です。
   - `--skip NAMES`: 触らないクラスとメソッドをカンマで区切って書きます。例: `Shop::Cart,Shop::Cart#add,Shop::Pricing.discount`
+  - `--narrow`: シグネチャが許しているのに、どの呼び出しも使わなかった型も並べます。下の節を見てください。
   - `--fail`: コマンドが成功し、レポートが空でないときに 1 で終わります。
   - `--json`: レポートを JSON Lines で出します。
   - `--dir DIR`: 各プロセスが書いたファイルを DIR に残します。
 - `sigtap report DIR [--json]` は、`run --dir` が残したフォルダのレポートを出します。レポートが空でないときは 1 で終わります。
+
+## 呼び出しが使うより広いシグネチャ
+
+シグネチャは正しくても、広すぎることがあります。
+nil が一度も来ない `String?` や、どの呼び出し側も String を渡さない `Integer | String` です。
+`--narrow` はそういう場所を、その行の裏づけになる呼び出しの回数と一緒に並べます。
+
+```console
+$ bundle exec sigtap run --narrow -- bundle exec rake test
+...
+narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls)
+narrow: Depot.find: argument note is ::String?, never ::String (4 calls)
+narrow: Depot.find: return is ::String?, never nil (4 calls)
+```
+
+1 行は証拠で、どうするかは読む人が決めます。
+シグネチャを狭めるのか、書かれていないテストがあるのか、です。
+これはずれではないので、`--fail` は数えません。
+
+sigtap が見るのは、オーバーロードが 1 つのシグネチャを持つメソッドの引数と戻り値で、型が省略可能(`T?`)か union の場所です。
+ある型を「一度も使われなかった」と数えるのは、その実行のどのプロセスも使わなかったときだけです。
+こういう行を持つメソッドは間引きで手放さないので、呼び出しの回数は実行全体の回数です。
 
 ## 何を見るか
 

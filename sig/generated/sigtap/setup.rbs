@@ -16,6 +16,8 @@ module Sigtap
 
     self.@ledger: Ledger?
 
+    self.@tap: Tap?
+
     # sigtap's own files are never the project's code, also when the project
     # is sigtap: its ledger would be watched while it writes what it saw.
     # : (String path) -> bool

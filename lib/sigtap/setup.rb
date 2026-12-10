@@ -15,6 +15,7 @@ module Sigtap
 
     # @rbs self.@waiting: TracePoint
     # @rbs self.@ledger: Ledger?
+    # @rbs self.@tap: Tap?
 
     # sigtap's own files are never the project's code, also when the project
     # is sigtap: its ledger would be watched while it writes what it saw.
@@ -34,14 +35,15 @@ module Sigtap
       require_relative "tap"
       config = Config.from_env
       @ledger = ledger = Ledger.new(config.dir)
-      Tap.start(config, ledger).class_ended(klass, path)
+      @tap = tap = Tap.start(config, ledger)
+      tap.class_ended(klass, path)
     rescue LoadError, StandardError => e
       warn "sigtap: not watching: #{e.class}: #{e.message}"
     end
 
     #: () -> void
     def self.finish
-      @ledger&.write
+      @ledger&.write(@tap&.narrowings || [])
     end
 
     @waiting = TracePoint.new(:end) do |tp|

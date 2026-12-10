@@ -19,8 +19,9 @@ module Sigtap
     # : (Symbol what) -> void
     def count: (Symbol what) -> void
 
-    # : () -> void
-    def write: () -> void
+    # `more` is rows of another kind that the process has to say.
+    # : (?Array[Hash[String, untyped]] more) -> void
+    def write: (?Array[Hash[String, untyped]] more) -> void
 
     private
 

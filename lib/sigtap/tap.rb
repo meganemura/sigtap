@@ -74,9 +74,14 @@ module Sigtap
       @lock = Mutex.new
       @watched = {} #: Hash[untyped, TracePoint]
       @defaults = Defaults.new
+      @narrowing = config.narrow ? Narrowing.new : nil #: Narrowing?
       RBS.logger_level = Logger::FATAL
       @builder = load_signatures
     end
+
+    # The rows of `--narrow` for the report, none without it.
+    #: () -> Array[Hash[String, untyped]]
+    def narrowings = @narrowing&.rows || []
 
     # A class is watched when its body ends: its methods exist by then.
     #: () -> void
@@ -148,6 +153,7 @@ module Sigtap
           parameters << [firm.include?(local) ? FIRM.fetch(kind, kind) : kind, local]
         end
         if parameters.all? { |_, local| local.to_s.match?(/\A[a-z_]/i) }
+          @narrowing&.add(key, "#{prefix}#{name}", method, parameters)
           trace(key, body, Subject.new(label: "#{prefix}#{name}", parameters:, method:, checker:))
         else
           @ledger.count(:unreadable)
@@ -193,7 +199,9 @@ module Sigtap
       shape = [values.map { Shape.of(_1) }, early ? :early : Shape.of(result)]
       verdict = @lock.synchronize { @sampling.see(key, shape) }
       check(subject, values, result, early) if verdict.check
-      if verdict.release
+      @narrowing&.see(key, values, result, early) { |value, type| subject.checker.value(value, type) }
+      # A method stays watched while its calls can still use a type no call has used.
+      if verdict.release && !@narrowing&.pending?(key)
         @watched[key]&.disable
         @ledger.count(:released)
       end

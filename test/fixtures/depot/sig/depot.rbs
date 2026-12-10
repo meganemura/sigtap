@@ -1,0 +1,4 @@
+module Depot
+  def self.find: (Integer | String id, ?String? note, ?strict: bool) -> String?
+  def self.size: (String | Array[Integer] of) -> Integer
+end

@@ -12,6 +12,7 @@ It sets a TracePoint on each method that has a signature, checks what the trace 
 - `lib/sigtap/setup.rb` is loaded with `-r` into every Ruby process of a watched command. It requires nothing until the first class body of the project ends, because the process may not have reached `Bundler.setup` yet.
 - `lib/sigtap/tap.rb` sets the traces and is the one file that touches RBS::Test, whose type checker and call record are not a public API. `defaults.rb` reads which optional parameters have a default that is never nil.
 - `lib/sigtap/sampling.rb` decides which calls are checked. `shape.rb` turns a value into the classes a report and a sample speak of.
+- `lib/sigtap/narrowing.rb` keeps, for `--narrow`, which types of an optional or a union no call has used yet.
 - `lib/sigtap/ledger.rb` is what one process saw, written as one file when the process ends. `report.rb` is the union of the files of a run.
 - `lib/sigtap/config.rb` and `steepfile.rb` say what is watched. `cli.rb` is the `sigtap` command.
 - `test/run_test.rb` runs the real command on the small projects under `test/fixtures/`. `test/parts_test.rb` covers the pure parts.

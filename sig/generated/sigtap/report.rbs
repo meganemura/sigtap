@@ -23,9 +23,31 @@ module Sigtap
       def members: () -> [ :method, :kind, :expected, :given, :count ]
     end
 
+    # A type a signature allows that no call used, in any process.
+    class Narrow < Data
+      attr_reader method(): String
+
+      attr_reader where(): String
+
+      attr_reader declared(): String
+
+      attr_reader unseen(): Array[String]
+
+      attr_reader calls(): Integer
+
+      def self.new: (String method, String where, String declared, Array[String] unseen, Integer calls) -> instance
+                  | (method: String, where: String, declared: String, unseen: Array[String], calls: Integer) -> instance
+
+      def self.members: () -> [ :method, :where, :declared, :unseen, :calls ]
+
+      def members: () -> [ :method, :where, :declared, :unseen, :calls ]
+    end
+
     attr_reader rows: Array[Row]
 
     attr_reader troubles: Array[[ String, String ]]
+
+    attr_reader narrows: Array[Narrow]
 
     attr_reader counts: Hash[String, Integer]
 
@@ -34,8 +56,8 @@ module Sigtap
     # : (String dir) -> Report
     def self.read: (String dir) -> Report
 
-    # : (rows: Array[Row], troubles: Array[[String, String]], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize: (rows: Array[Row], troubles: Array[[ String, String ]], counts: Hash[String, Integer], processes: Integer) -> void
+    # : (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], counts: Hash[String, Integer], processes: Integer) -> void
+    def initialize: (rows: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], counts: Hash[String, Integer], processes: Integer) -> void
 
     # : () -> bool
     def clean?: () -> bool

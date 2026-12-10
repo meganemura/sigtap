@@ -48,6 +48,7 @@ module Sigtap
         o.on("--dir DIR", "keep what each process wrote in DIR") { options[:dir] = _1 }
         o.on("--json", "print JSON lines") { options[:json] = true }
         o.on("--fail", "exit 1 when the command passed and there is a finding") { options[:fail] = true }
+        o.on("--narrow", "also list the types a signature allows and no call used") { options[:narrow] = true }
       end
     end
 
@@ -86,6 +87,7 @@ module Sigtap
       }
       env["SIGTAP_SAMPLE"] = options[:sample] if options[:sample]
       env["SIGTAP_SKIP"] = options[:skip] if options[:skip]
+      env["SIGTAP_NARROW"] = "1" if options[:narrow]
       env
     end
 

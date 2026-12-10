@@ -1,0 +1,67 @@
+# Generated from lib/sigtap/narrowing.rb with RBS::Inline
+
+module Sigtap
+  # Keeps, for each place a signature allows more than one type (`String?`,
+  # `Integer | String`), which of those types real calls have not used yet.
+  # A type that is never used after many calls is a reason to look at the
+  # signature: it may allow more than the code needs.
+  class Narrowing
+    # One argument or the return value of a method. `index` is the place of
+    # the argument among the method's parameters, and nil for the return value.
+    class Slot < Struct[Integer? | String | Array[untyped]]
+      attr_accessor index(): Integer?
+
+      attr_accessor where(): String
+
+      attr_accessor declared(): String
+
+      attr_accessor unseen(): Array[untyped]
+
+      def self.new: (?Integer? index, ?String where, ?String declared, ?Array[untyped] unseen) -> instance
+                  | (?index: Integer?, ?where: String, ?declared: String, ?unseen: Array[untyped]) -> instance
+    end
+
+    class Watch < Struct[String | Array[Slot] | Integer]
+      attr_accessor label(): String
+
+      attr_accessor slots(): Array[Slot]
+
+      attr_accessor calls(): Integer
+
+      def self.new: (?String label, ?Array[Slot] slots, ?Integer calls) -> instance
+                  | (?label: String, ?slots: Array[Slot], ?calls: Integer) -> instance
+    end
+
+    # : () -> void
+    def initialize: () -> void
+
+    # Takes a method whose signature has one overload, and says whether it has such a place.
+    # : (untyped key, String label, untyped method, Array[[Symbol, Symbol]] parameters) -> bool
+    def add: (untyped key, String label, untyped method, Array[[ Symbol, Symbol ]] parameters) -> bool
+
+    # True while calls of the method can still tell something new.
+    # : (untyped key) -> bool
+    def pending?: (untyped key) -> bool
+
+    # Takes one call. The block says whether a value is of a type.
+    # : (untyped key, Array[untyped] values, untyped result, bool early) { (untyped, untyped) -> boolish } -> void
+    def see: (untyped key, Array[untyped] values, untyped result, bool early) { (untyped, untyped) -> boolish } -> void
+
+    # A row for each place of each method that was called, also where every type was used:
+    # a type counts as never used only when no process used it.
+    # : () -> Array[Hash[String, untyped]]
+    def rows: () -> Array[Hash[String, untyped]]
+
+    private
+
+    # A forked child starts with the calls its parent counted, and the parent writes those itself.
+    # : () -> void
+    def forget_calls: () -> void
+
+    # : (RBS::Types::Function function, Array[[Symbol, Symbol]] parameters) -> Array[Slot]
+    def argument_slots: (RBS::Types::Function function, Array[[ Symbol, Symbol ]] parameters) -> Array[Slot]
+
+    # : (Integer? index, String where, untyped type) -> Slot?
+    def slot: (Integer? index, String where, untyped type) -> Slot?
+  end
+end

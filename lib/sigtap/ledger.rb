@@ -38,12 +38,13 @@ module Sigtap
       own { @counts[what] += 1 }
     end
 
-    #: () -> void
-    def write
+    # `more` is rows of another kind that the process has to say.
+    #: (?Array[Hash[String, untyped]] more) -> void
+    def write(more = [])
       rows = own do
         @findings.map { |(method, kind, expected), row| { "finding" => { "method" => method, "kind" => kind, "expected" => expected, "given" => row[:given].keys.sort, "count" => row[:count] } } } +
           @troubles.keys.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
-          [{ "counts" => @counts.transform_keys(&:to_s) }]
+          more + [{ "counts" => @counts.transform_keys(&:to_s) }]
       end
       FileUtils.mkdir_p(@dir)
       File.write(File.join(@dir, "#{Process.pid}-#{SecureRandom.hex(4)}.jsonl"), rows.map { JSON.generate(_1) }.join("\n") + "\n")

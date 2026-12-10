@@ -37,10 +37,27 @@ sigtap watches every Ruby process the command starts, and adds up what each one 
 - `sigtap run [options] -- COMMAND...` runs COMMAND with watching on and prints the report.
   - `--sample POLICY`: `shapes:N` checks a call only when its shape is new for the method, and lets the method go after N calls in a row that repeat a shape. `shapes:0` never lets go. `all` checks every call. The default is `shapes:100`.
   - `--skip NAMES`: classes and methods to leave alone, separated by commas: `Shop::Cart,Shop::Cart#add,Shop::Pricing.discount`.
+  - `--narrow`: also list the types a signature allows and no call used. See below.
   - `--fail`: exit 1 when the command passed and the report is not empty.
   - `--json`: print the report as JSON lines.
   - `--dir DIR`: keep the file each process wrote in DIR.
 - `sigtap report DIR [--json]` prints the report of a folder that `run --dir` left. It exits 1 when the report is not empty.
+
+## Signatures that allow more than the calls use
+
+A signature can be right and still too wide: `String?` where nil never arrives, `Integer | String` where no caller passes a String. `--narrow` lists those places, with the number of calls that stand behind each line:
+
+```console
+$ bundle exec sigtap run --narrow -- bundle exec rake test
+...
+narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls)
+narrow: Depot.find: argument note is ::String?, never ::String (4 calls)
+narrow: Depot.find: return is ::String?, never nil (4 calls)
+```
+
+A line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it.
+
+sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as never used only when no process of the run used it. A method with such a line is not let go by sampling, so its number of calls is the whole run's.
 
 ## What is watched
 

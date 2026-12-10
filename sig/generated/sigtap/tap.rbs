@@ -65,6 +65,10 @@ module Sigtap
     # : (Config config, Ledger ledger) -> void
     def initialize: (Config config, Ledger ledger) -> void
 
+    # The rows of `--narrow` for the report, none without it.
+    # : () -> Array[Hash[String, untyped]]
+    def narrowings: () -> Array[Hash[String, untyped]]
+
     # A class is watched when its body ends: its methods exist by then.
     # : () -> void
     def watch_new_classes: () -> void
