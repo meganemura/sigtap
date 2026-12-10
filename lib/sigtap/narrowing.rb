@@ -35,11 +35,11 @@ module Sigtap
     end
 
     # Takes a method whose signature has one overload, and says whether it has such a place.
-    #: (untyped key, String label, String? at, untyped method, Array[[Symbol, Symbol]] parameters) -> bool
-    def add(key, label, at, method, parameters)
-      return false unless method.defs.size == 1
+    #: (untyped key, String label, String? at, Array[RBS::MethodType] method_types, Array[[Symbol, Symbol]] parameters) -> bool
+    def add(key, label, at, method_types, parameters)
+      return false unless method_types.size == 1
 
-      function = method.defs.first.type.type
+      function = method_types.first.type
       return false unless function.is_a?(RBS::Types::Function)
 
       slots = argument_slots(function, parameters)
@@ -75,6 +75,8 @@ module Sigtap
     # A return value has a row only when a call returned.
     #: () -> Array[Hash[String, untyped]]
     def rows
+      # A forked child that made no call of its own has not dropped its parent's counts yet.
+      forget_calls unless @pid == Process.pid
       @watches.each_value.select { _1.calls.positive? }.flat_map do |watch|
         watch.slots.filter_map do |slot|
           calls = slot.index ? watch.calls : watch.calls - watch.left
@@ -119,13 +121,21 @@ module Sigtap
 
     #: (Integer? index, String where, untyped type) -> Slot?
     def slot(index, where, type)
-      members =
-        case type
-        when RBS::Types::Optional then [type.type, RBS::Types::Bases::Nil.new(location: nil)]
-        when RBS::Types::Union then type.types
-        else return nil
-        end
-      Slot.new(index:, where:, declared: type.to_s, unseen: members.dup)
+      return nil unless type.is_a?(RBS::Types::Optional) || type.is_a?(RBS::Types::Union)
+
+      Slot.new(index:, where:, declared: type.to_s, unseen: members(type).uniq)
+    end
+
+    # The types a value of the place can be of. A union inside an optional
+    # (`(String | IO)?`) is each of its own types: as one type, it would
+    # count as used by a String and never say that no call gave an IO.
+    #: (untyped type) -> Array[untyped]
+    def members(type)
+      case type
+      when RBS::Types::Optional then members(type.type) << RBS::Types::Bases::Nil.new(location: nil)
+      when RBS::Types::Union then type.types.flat_map { members(_1) }
+      else [type]
+      end
     end
   end
 end

@@ -83,6 +83,36 @@ class PartsTest < Minitest::Test
     end
   end
 
+  def test_narrowing_takes_a_union_inside_an_optional_apart
+    narrowing = Sigtap::Narrowing.new
+    method_types = [RBS::Parser.parse_method_type("(?(String | Integer)? a) -> void")]
+    assert narrowing.add(:m, "M.m", "m.rb:1", method_types, [%i[opt a]])
+
+    narrowing.see(:m, ["tea"], nil, false) { |value, type| type.to_s == value.class.name }
+
+    assert_equal(
+      [{ "narrow" => { "method" => "M.m", "where" => "argument a", "declared" => "(String | Integer)?", "unseen" => %w[Integer nil],
+                       "calls" => 1, "left" => 0, "at" => "m.rb:1" } }],
+      narrowing.rows
+    )
+  end
+
+  def test_a_forked_child_that_made_no_call_writes_none_of_its_parent_s
+    narrowing = Sigtap::Narrowing.new
+    narrowing.add(:m, "M.m", "m.rb:1", [RBS::Parser.parse_method_type("(String? a) -> void")], [%i[req a]])
+    narrowing.see(:m, ["tea"], nil, false) { |value, type| type.to_s == value.class.name }
+    reader, writer = IO.pipe
+    child = fork do
+      writer.write(JSON.generate(narrowing.rows))
+      exit!(0)
+    end
+    writer.close
+    Process.wait(child)
+
+    assert_equal "[]", reader.read
+    assert_equal 1, narrowing.rows.size
+  end
+
   def test_an_untyped_place_keeps_six_shapes_and_no_return_of_a_call_that_left
     untyped = Sigtap::Untyped.new
     method_types = [RBS::Parser.parse_method_type("(untyped a, Array[untyped] b, ?untyped? c, d: untyped) -> untyped")]

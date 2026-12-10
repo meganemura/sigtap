@@ -255,7 +255,7 @@ module Sigtap
         if parameters.all? { |_, local| local.to_s.match?(/\A[a-z_]/i) }
           file, line = body.source_location
           at = file && "#{@config.place(file)}:#{line}"
-          @narrowing&.add(key, label, at, method, parameters)
+          @narrowing&.add(key, label, at, method.method_types, parameters)
           @untyped&.add(key, label, at, method.method_types, parameters)
           trace(key, body, Subject.new(label:, at:, parameters:, method:, checker:))
         else

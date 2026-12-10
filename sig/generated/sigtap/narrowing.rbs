@@ -42,8 +42,8 @@ module Sigtap
     def initialize: () -> void
 
     # Takes a method whose signature has one overload, and says whether it has such a place.
-    # : (untyped key, String label, String? at, untyped method, Array[[Symbol, Symbol]] parameters) -> bool
-    def add: (untyped key, String label, String? at, untyped method, Array[[ Symbol, Symbol ]] parameters) -> bool
+    # : (untyped key, String label, String? at, Array[RBS::MethodType] method_types, Array[[Symbol, Symbol]] parameters) -> bool
+    def add: (untyped key, String label, String? at, Array[RBS::MethodType] method_types, Array[[ Symbol, Symbol ]] parameters) -> bool
 
     # True while calls of the method can still tell something new.
     # : (untyped key) -> bool
@@ -71,5 +71,11 @@ module Sigtap
 
     # : (Integer? index, String where, untyped type) -> Slot?
     def slot: (Integer? index, String where, untyped type) -> Slot?
+
+    # The types a value of the place can be of. A union inside an optional
+    # (`(String | IO)?`) is each of its own types: as one type, it would
+    # count as used by a String and never say that no call gave an IO.
+    # : (untyped type) -> Array[untyped]
+    def members: (untyped type) -> Array[untyped]
   end
 end
