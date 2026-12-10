@@ -63,6 +63,9 @@ module Sigtap
     # How far up the stack a finding looks for the line that entered the checked code.
     STACK: ::Integer
 
+    # Where sigtap's own files are: a frame from there is no caller of the watched code.
+    HERE: String
+
     POSITIONAL: Array[Symbol]
 
     # A method that leaves by `raise` or `throw` returns nil to the trace, as
@@ -130,8 +133,9 @@ module Sigtap
     # : (untyped key, Subject subject, Array[untyped] values, untyped result, bool early) -> void
     def returned: (untyped key, Subject subject, Array[untyped] values, untyped result, bool early) -> void
 
-    # : (Subject subject, Array[untyped] values, untyped result, bool early) -> void
-    def check: (Subject subject, Array[untyped] values, untyped result, bool early) -> void
+    # What the call broke, and nothing when it kept its signature.
+    # : (Subject subject, Array[untyped] values, untyped result, bool early) -> Array[Finding]
+    def check: (Subject subject, Array[untyped] values, untyped result, bool early) -> Array[Finding]
 
     # The line that made the call, and, when that line is checked code itself,
     # the first line of the project outside the checked code on the way to it:
@@ -152,8 +156,8 @@ module Sigtap
     # : (Array[[Symbol, Symbol]] parameters, Array[untyped] values, drop_nil: bool) -> Array[untyped]
     def arguments: (Array[[ Symbol, Symbol ]] parameters, Array[untyped] values, drop_nil: bool) -> Array[untyped]
 
-    # : (Subject subject, untyped error, String? from, String? entered) -> Finding
-    def finding: (Subject subject, untyped error, String? from, String? entered) -> Finding
+    # : (Subject subject, untyped error) -> Finding
+    def finding: (Subject subject, untyped error) -> Finding
 
     # The method's own name for the parameter the checker found wrong. The
     # checker hands back the signature's parameter, which has a name only

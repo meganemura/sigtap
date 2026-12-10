@@ -180,7 +180,7 @@ module Sigtap
       places << "at #{row.at}" if row.at
       places << "called from #{row.from.join(", ")}" unless row.from.empty?
       places << "entered from #{row.entered.join(", ")}" unless row.entered.empty?
-      head = "#{row.method}: #{[row.kind, row.name].compact.join(" ")} expected #{row.expected}#{given} (#{row.count} #{row.count == 1 ? "check" : "checks"})"
+      head = "#{row.method}: #{[row.kind, row.name].compact.join(" ")} expected #{row.expected}#{given} (#{row.count} #{row.count == 1 ? "call" : "calls"})"
       places.empty? ? [head] : [head, "  #{places.join(", ")}"]
     end
 

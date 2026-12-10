@@ -7,7 +7,7 @@ rbs comes with a runtime checker, [RBS::Test](https://github.com/ruby/rbs/blob/m
 - **It never stops the code.** RBS::Test raises at the first call that breaks a signature. sigtap records the break and lets the call return, so one run shows every break.
 - **It adds nothing the code can see.** RBS::Test wraps each method in a method of the same name, which puts a frame on the stack. sigtap sets a TracePoint on the method instead. Code that reads its caller sees what it always sees.
 - **It reports each break once.** Calls that break the same expectation of the same method are one line, with the shapes that broke it and never a value.
-- **It samples.** A check costs far more than the call it checks. sigtap checks a call only when its shape (the classes of its arguments and of what it returned) is new for the method, and takes its trace off a method that has gone quiet.
+- **It checks each shape once.** A check costs far more than the call it checks. sigtap checks a call only when its shape (the classes of its arguments and of what it returned) is new for the method. A call that repeats a shape is counted with what that shape broke, so a report does not depend on the order the calls came in.
 
 It reads the signature folders, the checked folders, and the libraries from the project's `Steepfile`, so there is nothing to configure in a project that already runs Steep.
 
@@ -21,23 +21,23 @@ gem "sigtap", group: :test, require: false
 ```console
 $ bundle exec sigtap run -- bundle exec rake test
 ...
-Shop::Cart#add: argument price expected ::Integer, given Float (1 check)
+Shop::Cart#add: argument price expected ::Integer, given Float (1 call)
   at lib/shop/cart.rb:9, called from visit.rb:10
-Shop::Cart#total: return expected ::Integer, given Float (1 check)
+Shop::Cart#total: return expected ::Integer, given Float (1 call)
   at lib/shop/cart.rb:14, called from visit.rb:11
-Shop::Pricing.discount: argument code expected ::String, given nil (1 check)
+Shop::Pricing.discount: argument code expected ::String, given nil (3 calls)
   at lib/shop/pricing.rb:5, called from visit.rb:14
-Shop::Pricing.label: return expected ::String, given nil (1 check)
+Shop::Pricing.label: return expected ::String, given nil (1 call)
   at lib/shop/pricing.rb:9, called from visit.rb:16
 4 findings: 7 methods of 2 classes watched in 1 process, 9 of 13 calls checked
 ```
 
-The command runs as it always does, and its exit status is the status of `sigtap run`. The report follows its output. Each finding is a question for the reader: is the code wrong, or the signature?
+The command runs as it always does, and its exit status is the status of `sigtap run`. The report follows its output. Each finding is a question for the reader: is the code wrong, or the signature? The number at its end is how many calls broke the signature that way. The last line says how many calls were checked in full: the others repeated a shape.
 
 The line under a finding says where to look: where the method is defined, and up to three lines that made the call. When the caller is checked code itself, `entered from` names the first line of the project outside the checked code on the way there, which is the test or the script that started it:
 
 ```
-Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 checks)
+Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 calls)
   at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
 ```
 
@@ -46,7 +46,7 @@ sigtap watches every Ruby process the command starts, and adds up what each one 
 ## Commands
 
 - `sigtap run [options] -- COMMAND...` runs COMMAND with watching on and prints the report.
-  - `--sample POLICY`: `shapes:N` checks a call only when its shape is new for the method, and lets the method go after N calls in a row that repeat a shape. `shapes:0` never lets go. `all` checks every call. The default is `shapes:100`.
+  - `--sample POLICY`: `shapes`, the default, checks a call only when its shape is new for the method. `shapes:N` also takes the trace off a method after N calls in a row that repeat a shape: the run is faster, and a break that comes later is not seen. `all` checks every call.
   - `--skip NAMES`: classes and methods to leave alone, separated by commas: `Shop::Cart,Shop::Cart#add,Shop::Pricing.discount`.
   - `--narrow`: also list the types a signature allows and no call used. See below.
   - `--fail`: exit 1 when the command passed and the report is not empty.
@@ -70,7 +70,7 @@ narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more d
 
 A line says what the calls of this run did, and not what the code can do: a path no call took may still give the type. So a line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it.
 
-sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as not used only when no process of the run used it. A call that ended in a raise returned nothing: it is not counted for the return value, and the line says how many such calls there were. A method with such a line is not let go by sampling, so its number of calls is the whole run's.
+sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as not used only when no process of the run used it. A call that ended in a raise returned nothing: it is not counted for the return value, and the line says how many such calls there were. Under `--sample shapes:N`, a method with such a line is not let go, so its number of calls is the whole run's.
 
 ## What is watched
 
@@ -103,13 +103,14 @@ A `not watched:` line with a name and an error is something that went wrong whil
 - **A block is not seen.** sigtap checks the arguments and the return value of a call, and not what the method yields or what the block returns.
 - **A nil in an optional parameter may be the default.** A trace sees a parameter after its default is in. When the default is written as a value that is never nil (`loud: false`), a nil there is the caller's and is checked. Otherwise (`greeting = nil`, `limit = default_limit`) a nil is taken as "not given".
 - **A nil after a throw is not checked.** A method that leaves by `raise` or `throw` returns nil to a trace. sigtap counts each raise and each rescue clause that takes one, so it tells a raise that ends the call from a nil the method returned after a rescue of its own. Ruby tells a trace nothing of a `throw` or a `catch`: when a throw happened while the method ran and it returned nil, sigtap checks its arguments only. The same holds after a raise that C code took with no rescue clause, or that an `ensure` ended with a `return`.
-- **Sampling can miss a break.** A method that is let go is not seen again in that process. `--sample all` sees every call.
+- **A shape is classes, and a type can say more.** Two calls with the same classes are one shape, and sigtap checks the first. A type that tells values of one class apart (`:asc | :desc`, a tuple, a record) is checked with that first value only. `--sample all` checks every call.
+- **`--sample shapes:N` can miss a break.** A method that is let go is not seen again in that process, so which breaks the report holds depends on the order of the calls. The last line of the report says how many methods were let go.
 - **A process that ends with `exit!`, or is killed, writes nothing.**
 - sigtap calls RBS::Test's type checker, which is not a public API, so it allows one major version of rbs.
 
 ## What it costs
 
-One run of each test suite on a shared machine, rbs 4.2.0, Ruby 3.4 (bulldogger: Ruby 4.0). Times move by tens of percent between runs.
+One run of each test suite on a shared machine with `--sample shapes:100`, rbs 4.2.0, Ruby 3.4 (bulldogger: Ruby 4.0). Times move by tens of percent between runs.
 
 | Suite | Plain | With sigtap | Findings | RBS::Test, same suite |
 | --- | --- | --- | --- | --- |
@@ -118,6 +119,15 @@ One run of each test suite on a shared machine, rbs 4.2.0, Ruby 3.4 (bulldogger:
 | nukadoko, Ruby engine (290 tests, 19 watched processes) | 41 s | 82 s | 15 | 4 times the plain run, 17 findings, 6 tests newly fail |
 
 No test fails under sigtap that passes without it. The RBS::Test column is RBS::Test's own hooks with a collector that records and does not raise, and no sampling, measured in separate runs against a plain run of their own. What sigtap misses there: the methods Ruby runs in C, and breaks that sampling let go.
+
+The policy sets the price. One more run of two of the suites under each policy, on Ruby 3.4:
+
+| Suite | `shapes:100` | `shapes` (the default) | `all` |
+| --- | --- | --- | --- |
+| branchout | 50 s, 25 findings | 60 s, 27 findings | 202 s, 27 findings |
+| nukadoko, Ruby engine | 79 s, 17 findings | 97 s, 17 findings | 182 s, 17 findings |
+
+In the branchout run, `shapes:100` let 298 methods go and saw 78,000 calls of 1,070,000.
 
 Most of what remains is the start of each watched process: it loads the signatures once, about 0.5 s for the small example in `test/fixtures/shop`.
 

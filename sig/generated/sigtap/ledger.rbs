@@ -11,8 +11,15 @@ module Sigtap
     # How many lines a finding keeps of those that called the method.
     SITES: ::Integer
 
-    # : (Finding finding) -> void
-    def add: (Finding finding) -> void
+    # How many calls of a finding are asked where they came from. Reading
+    # the stack costs more than the check, and a method that breaks its
+    # signature in a loop would pay for it on every turn.
+    ASKED: ::Integer
+
+    # The block gives the line that made the call and the line outside the
+    # checked code that led there. It is called for the first calls only.
+    # : (Finding finding) { () -> [String?, String?] } -> void
+    def add: (Finding finding) { () -> [ String?, String? ] } -> void
 
     # A class sigtap could not watch, or a check that broke. The watched
     # code runs on either way, and the report says what was not looked at.

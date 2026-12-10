@@ -5,7 +5,7 @@ Context for agents that work in this repository.
 ## What this is
 
 sigtap checks real calls against a project's RBS signatures while the code runs to its end.
-It sets a TracePoint on each method that has a signature, checks what the trace saw with RBS::Test's type checker, records each break and never raises, reports each break once, and samples: it checks a call only when its shape is new for the method and takes the trace off a method that has gone quiet.
+It sets a TracePoint on each method that has a signature, checks what the trace saw with RBS::Test's type checker, records each break and never raises, reports each break once, and samples: it checks a call only when its shape is new for the method, and counts a call that repeats a shape with what that shape broke.
 
 ## Layout
 

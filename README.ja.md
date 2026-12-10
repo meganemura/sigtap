@@ -8,7 +8,7 @@ sigtap はその型チェックの部分だけを使い、残りを入れ替え�
 - **コードを止めません。** RBS::Test は、シグネチャに合わない最初の呼び出しで例外を上げます。sigtap はずれを記録して呼び出しをそのまま返すので、1 回の実行ですべてのずれが見えます。
 - **コードから見えるものを足しません。** RBS::Test は、メソッドを同じ名前のメソッドで包むので、スタックにフレームが 1 つ増えます。sigtap は代わりに、メソッドに TracePoint を付けます。呼び出し元を読むコードには、いつもと同じものが見えます。
 - **同じずれは 1 回だけ報告します。** 同じメソッドの同じ期待に合わない呼び出しは 1 行にまとめます。行に出るのは合わなかった値の形で、値そのものは出しません。
-- **間引きます。** 検査は、検査される呼び出しよりずっと重い処理です。sigtap は、呼び出しの形(引数と戻り値のクラス)がそのメソッドで初めてのときだけ検査し、新しい形が出なくなったメソッドからは TracePoint を外します。
+- **同じ形は 1 回だけ検査します。** 検査は、検査される呼び出しよりずっと重い処理です。sigtap は、呼び出しの形(引数と戻り値のクラス)がそのメソッドで初めてのときだけ検査します。同じ形をくり返す呼び出しは、その形が起こしたずれと一緒に数えるので、レポートは呼び出しの順番で変わりません。
 
 シグネチャのフォルダ、検査するフォルダ、ライブラリはプロジェクトの `Steepfile` から読みます。
 Steep をすでに使っているプロジェクトでは、設定するものはありません。
@@ -23,13 +23,13 @@ gem "sigtap", group: :test, require: false
 ```console
 $ bundle exec sigtap run -- bundle exec rake test
 ...
-Shop::Cart#add: argument price expected ::Integer, given Float (1 check)
+Shop::Cart#add: argument price expected ::Integer, given Float (1 call)
   at lib/shop/cart.rb:9, called from visit.rb:10
-Shop::Cart#total: return expected ::Integer, given Float (1 check)
+Shop::Cart#total: return expected ::Integer, given Float (1 call)
   at lib/shop/cart.rb:14, called from visit.rb:11
-Shop::Pricing.discount: argument code expected ::String, given nil (1 check)
+Shop::Pricing.discount: argument code expected ::String, given nil (3 calls)
   at lib/shop/pricing.rb:5, called from visit.rb:14
-Shop::Pricing.label: return expected ::String, given nil (1 check)
+Shop::Pricing.label: return expected ::String, given nil (1 call)
   at lib/shop/pricing.rb:9, called from visit.rb:16
 4 findings: 7 methods of 2 classes watched in 1 process, 9 of 13 calls checked
 ```
@@ -37,6 +37,8 @@ Shop::Pricing.label: return expected ::String, given nil (1 check)
 コマンドはいつもどおりに動き、その終了ステータスが `sigtap run` の終了ステータスになります。
 レポートはコマンドの出力のあとに出ます。
 ずれ 1 つごとに、コードが違うのか、シグネチャが違うのかを読む人が決めます。
+行の終わりの数は、そのずれを起こした呼び出しの回数です。
+最後の行は、全部を検査した呼び出しの数を出します。残りは同じ形のくり返しです。
 
 ずれの下の行は、どこを見ればよいかを示します。
 メソッドが定義されている場所と、それを呼んだ行(3 つまで)です。
@@ -44,7 +46,7 @@ Shop::Pricing.label: return expected ::String, given nil (1 check)
 呼び出しを始めたテストやスクリプトの行です。
 
 ```
-Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 checks)
+Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 calls)
   at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
 ```
 
@@ -53,7 +55,7 @@ sigtap は、コマンドが起動したすべての Ruby プロセスを見て�
 ## コマンド
 
 - `sigtap run [options] -- COMMAND...` は COMMAND を見ながら動かし、レポートを出します。
-  - `--sample POLICY`: `shapes:N` は、呼び出しの形がそのメソッドで初めてのときだけ検査し、同じ形の呼び出しが N 回続いたらそのメソッドを手放します。`shapes:0` は手放しません。`all` はすべての呼び出しを検査します。既定は `shapes:100` です。
+  - `--sample POLICY`: 既定の `shapes` は、呼び出しの形がそのメソッドで初めてのときだけ検査します。`shapes:N` はそれに加えて、同じ形の呼び出しが N 回続いたメソッドから TracePoint を外します。実行は速くなりますが、そのあとのずれは見えません。`all` はすべての呼び出しを検査します。
   - `--skip NAMES`: 触らないクラスとメソッドをカンマで区切って書きます。例: `Shop::Cart,Shop::Cart#add,Shop::Pricing.discount`
   - `--narrow`: シグネチャが許しているのに、どの呼び出しも使わなかった型も並べます。下の節を見てください。
   - `--fail`: コマンドが成功し、レポートが空でないときに 1 で終わります。
@@ -86,7 +88,7 @@ narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more d
 sigtap が見るのは、オーバーロードが 1 つのシグネチャを持つメソッドの引数と戻り値で、型が省略可能(`T?`)か union の場所です。
 ある型を「使われなかった」と数えるのは、その実行のどのプロセスも使わなかったときだけです。
 raise で終わった呼び出しは何も返していないので、戻り値の回数には入れず、そういう呼び出しが何回あったかを行に出します。
-こういう行を持つメソッドは間引きで手放さないので、呼び出しの回数は実行全体の回数です。
+`--sample shapes:N` でも、こういう行を持つメソッドは手放さないので、呼び出しの回数は実行全体の回数です。
 
 ## 何を見るか
 
@@ -123,13 +125,14 @@ not watched: Edges::Ghost: was not loaded
 - **ブロックは見ません。** sigtap が検査するのは呼び出しの引数と戻り値です。メソッドがブロックに渡す値と、ブロックが返す値は検査しません。
 - **省略できる引数の nil は、既定値かもしれません。** TracePoint には、既定値が入ったあとの引数が見えます。既定値が nil にならない値で書かれているとき(`loud: false`)、そこにある nil は呼び出し側が渡したものなので検査します。それ以外(`greeting = nil`、`limit = default_limit`)の nil は「渡されなかった」と読みます。
 - **throw のあとの nil は検査しません。** `raise` や `throw` で抜けたメソッドは、TracePoint には nil を返したように見えます。sigtap は raise と、それを受けた rescue 節を数えるので、呼び出しを終わらせた raise と、メソッドが自分で rescue したあとに返した nil を見分けます。`throw` と `catch` は TracePoint に伝わりません。メソッドが動いている間に throw があり、nil が返ったときは、引数だけを検査します。C のコードが rescue 節なしで受けた raise や、`ensure` の中の `return` で終わった raise のあとも同じです。
-- **間引きはずれを見逃すことがあります。** 手放したメソッドは、そのプロセスではもう見ません。`--sample all` はすべての呼び出しを見ます。
+- **形はクラスで、型はそれより細かいことがあります。** クラスが同じ 2 つの呼び出しは同じ形で、sigtap は最初の 1 つを検査します。同じクラスの値を区別する型(`:asc | :desc`、タプル、レコード)は、その最初の値だけで検査します。`--sample all` はすべての呼び出しを検査します。
+- **`--sample shapes:N` はずれを見逃すことがあります。** 手放したメソッドは、そのプロセスではもう見ません。だから、レポートにどのずれが出るかは呼び出しの順番で変わります。手放したメソッドの数は、レポートの最後の行に出ます。
 - **`exit!` で終わるプロセスや、kill されたプロセスは何も書きません。**
 - sigtap は RBS::Test の型チェッカーを呼びます。これは公開 API ではないので、rbs はメジャーバージョン 1 つだけを許しています。
 
 ## かかる時間
 
-各テストスイートを 1 回ずつ、共有のマシンで動かした結果です。rbs 4.2.0、Ruby 3.4(bulldogger は Ruby 4.0)です。
+各テストスイートを 1 回ずつ、共有のマシンで `--sample shapes:100` を付けて動かした結果です。rbs 4.2.0、Ruby 3.4(bulldogger は Ruby 4.0)です。
 時間は実行ごとに数十パーセント動きます。
 
 | スイート | そのまま | sigtap つき | 見つけたずれ | 同じスイートの RBS::Test |
@@ -141,6 +144,16 @@ not watched: Edges::Ghost: was not loaded
 sigtap なしで通るテストが、sigtap つきで落ちることはありませんでした。
 RBS::Test の列は、RBS::Test の包みをそのまま使い、記録するだけで例外を上げない集め役を付け、間引きなしで動かした値です。別の回に、その回の「そのまま」と比べています。
 そこで sigtap が見逃すのは、Ruby が C で動かすメソッドと、間引きで手放したあとのずれです。
+
+かかる時間は `--sample` の選び方で決まります。
+2 つのスイートを、選び方ごとにもう 1 回ずつ Ruby 3.4 で動かしました。
+
+| スイート | `shapes:100` | `shapes`(既定) | `all` |
+| --- | --- | --- | --- |
+| branchout | 50 秒、ずれ 25 | 60 秒、ずれ 27 | 202 秒、ずれ 27 |
+| nukadoko の Ruby 版 | 79 秒、ずれ 17 | 97 秒、ずれ 17 | 182 秒、ずれ 17 |
+
+branchout のこの回で、`shapes:100` は 298 個のメソッドを手放し、107 万回の呼び出しのうち 7 万 8 千回を見ました。
 
 残りの時間の多くは、見るプロセスの起動です。プロセスごとにシグネチャを 1 回読み込み、`test/fixtures/shop` の小さな例で約 0.5 秒かかります。
 

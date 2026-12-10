@@ -4,9 +4,9 @@ module Sigtap
   # One way a method was used that its signature does not allow. Two calls
   # that break the same expectation of the same method are one finding;
   # `given` is the shape that broke it, or nil where no single value did.
-  # `name` is the parameter of an argument. `at` is where the method is
-  # defined, `from` the line that called it, and `entered` the first line
-  # outside the checked code on the way there, when `from` is checked code.
+  # `name` is the parameter of an argument, and `at` is where the method is
+  # defined. Where a call came from belongs to the call and not to the
+  # finding, so the ledger asks for it call by call.
   class Finding < Data
     attr_reader method(): String
 
@@ -20,15 +20,11 @@ module Sigtap
 
     attr_reader at(): String?
 
-    attr_reader from(): String?
+    def self.new: (String method, String kind, String? name, String expected, String? given, String? at) -> instance
+                | (method: String, kind: String, name: String?, expected: String, given: String?, at: String?) -> instance
 
-    attr_reader entered(): String?
+    def self.members: () -> [ :method, :kind, :name, :expected, :given, :at ]
 
-    def self.new: (String method, String kind, String? name, String expected, String? given, String? at, String? from, String? entered) -> instance
-                | (method: String, kind: String, name: String?, expected: String, given: String?, at: String?, from: String?, entered: String?) -> instance
-
-    def self.members: () -> [ :method, :kind, :name, :expected, :given, :at, :from, :entered ]
-
-    def members: () -> [ :method, :kind, :name, :expected, :given, :at, :from, :entered ]
+    def members: () -> [ :method, :kind, :name, :expected, :given, :at ]
   end
 end

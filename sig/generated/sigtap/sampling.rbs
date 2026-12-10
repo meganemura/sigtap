@@ -5,20 +5,28 @@ module Sigtap
   # than the call it checks, and most calls of a method repeat a shape the
   # method has already been checked with.
   module Sampling
+    # Never lets a method go: which breaks a run reports must not depend on
+    # the order its calls came in, and a test suite shuffles that order.
     DEFAULT: ::String
 
+    # `again` is what the check of this shape found when the shape was new,
+    # so a call that repeats a broken shape is counted with it.
     class Verdict < Data
       attr_reader check(): bool
 
       attr_reader release(): bool
 
-      def self.new: (bool check, bool release) -> instance
-                  | (check: bool, release: bool) -> instance
+      attr_reader again(): Array[Finding]
 
-      def self.members: () -> [ :check, :release ]
+      def self.new: (bool check, bool release, Array[Finding] again) -> instance
+                  | (check: bool, release: bool, again: Array[Finding]) -> instance
 
-      def members: () -> [ :check, :release ]
+      def self.members: () -> [ :check, :release, :again ]
+
+      def members: () -> [ :check, :release, :again ]
     end
+
+    NONE: Array[Finding]
 
     CHECK: Verdict
 
@@ -26,23 +34,31 @@ module Sigtap
 
     LAST_PASS: Verdict
 
-    # `all` checks every call. `shapes:N` checks a call only when its shape is
-    # new for the method, and lets the method go after N calls in a row with
-    # no new shape; `shapes:0` never lets go.
+    # `all` checks every call. `shapes` checks a call only when its shape is
+    # new for the method. `shapes:N` also lets the method go after N calls in
+    # a row with no new shape.
     # : (String text) -> (All | NewShapes)
     def self.parse: (String text) -> (All | NewShapes)
 
     class All
       # : (untyped key, untyped shape) -> Verdict
       def see: (untyped key, untyped shape) -> Verdict
+
+      # : (untyped key, untyped shape, Array[Finding] findings) -> void
+      def broke: (untyped key, untyped shape, Array[Finding] findings) -> void
     end
 
     class NewShapes
+      # `quiet` of 0 never lets a method go.
       # : (quiet: Integer) -> void
       def initialize: (quiet: Integer) -> void
 
       # : (untyped key, untyped shape) -> Verdict
       def see: (untyped key, untyped shape) -> Verdict
+
+      # Remembers what a new shape broke, for the calls that repeat it.
+      # : (untyped key, untyped shape, Array[Finding] findings) -> void
+      def broke: (untyped key, untyped shape, Array[Finding] findings) -> void
     end
   end
 end

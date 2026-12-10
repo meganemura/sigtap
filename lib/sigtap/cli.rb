@@ -43,7 +43,7 @@ module Sigtap
     def run_options(options)
       OptionParser.new do |o|
         o.banner = USAGE
-        o.on("--sample POLICY", "`shapes:N` (default shapes:100) or `all`") { options[:sample] = _1 }
+        o.on("--sample POLICY", "`shapes` (the default), `shapes:N`, or `all`") { options[:sample] = _1 }
         o.on("--skip NAMES", "classes and methods to leave alone: Shop::Cart,Shop::Cart#add,Shop.build") { options[:skip] = _1 }
         o.on("--dir DIR", "keep what each process wrote in DIR") { options[:dir] = _1 }
         o.on("--json", "print JSON lines") { options[:json] = true }

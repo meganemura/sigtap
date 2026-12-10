@@ -19,15 +19,23 @@ module Sigtap
 
     # How many lines a finding keeps of those that called the method.
     SITES = 3
+    # How many calls of a finding are asked where they came from. Reading
+    # the stack costs more than the check, and a method that breaks its
+    # signature in a loop would pay for it on every turn.
+    ASKED = 8
 
-    #: (Finding finding) -> void
+    # The block gives the line that made the call and the line outside the
+    # checked code that led there. It is called for the first calls only.
+    #: (Finding finding) { () -> [String?, String?] } -> void
     def add(finding)
       own do
         row = (@findings[[finding.method, finding.kind, finding.name, finding.expected]] ||= blank(finding.at))
         row[:given][finding.given] = true if finding.given
-        row[:count] += 1
-        keep(row[:from], finding.from)
-        keep(row[:entered], finding.entered)
+        if (row[:count] += 1) <= ASKED
+          from, entered = yield
+          keep(row[:from], from)
+          keep(row[:entered], entered)
+        end
       end
     end
 

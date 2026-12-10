@@ -53,6 +53,8 @@ module Sigtap
 
     # How far up the stack a finding looks for the line that entered the checked code.
     STACK = 80
+    # Where sigtap's own files are: a frame from there is no caller of the watched code.
+    HERE = "#{__dir__}/" #: String
     POSITIONAL = %i[req opt rest].freeze #: Array[Symbol]
 
     # A method that leaves by `raise` or `throw` returns nil to the trace, as
@@ -280,7 +282,12 @@ module Sigtap
       @ledger.count(:calls)
       shape = [values.map { Shape.of(_1) }, early ? :early : Shape.of(result)]
       verdict = @lock.synchronize { @sampling.see(key, shape) }
-      check(subject, values, result, early) if verdict.check
+      found = verdict.check ? check(subject, values, result, early) : verdict.again
+      unless found.empty?
+        @lock.synchronize { @sampling.broke(key, shape, found) } if verdict.check
+        site = nil #: [String?, String?]?
+        found.each { |finding| @ledger.add(finding) { site ||= call_site } }
+      end
       @narrowing&.see(key, values, result, early) { |value, type| subject.checker.value(value, type) }
       # A method stays watched while its calls can still use a type no call has used.
       if verdict.release && !@narrowing&.pending?(key)
@@ -293,7 +300,8 @@ module Sigtap
       Thread.current[BUSY] = false
     end
 
-    #: (Subject subject, Array[untyped] values, untyped result, bool early) -> void
+    # What the call broke, and nothing when it kept its signature.
+    #: (Subject subject, Array[untyped] values, untyped result, bool early) -> Array[Finding]
     def check(subject, values, result, early)
       @ledger.count(:checks)
       errors = [] #: Array[untyped]
@@ -301,14 +309,13 @@ module Sigtap
         # Whether the caller gave a block is not seen, so a call passes when it passes either way.
         [true, false].each do |block_given|
           found = errors_of(subject, arguments, result, early, block_given)
-          return if found.empty?
+          return Sampling::NONE if found.empty?
 
           # Of the readings that fail, the one that fails least is the likeliest call.
           errors = found if errors.empty? || found.size < errors.size
         end
       end
-      from, entered = call_site
-      errors.each { @ledger.add(finding(subject, _1, from, entered)) }
+      errors.map { finding(subject, _1) }
     end
 
     # The line that made the call, and, when that line is checked code itself,
@@ -317,9 +324,10 @@ module Sigtap
     # a signature, so a call that keeps its signature pays nothing for it.
     #: () -> [String?, String?]
     def call_site
-      frames = caller_locations(1, STACK) || []
+      # Ruby's own `each` and its like sit between sigtap's frames and between the project's.
+      frames = (caller_locations(1, STACK) || []).reject { _1.path.to_s.start_with?("<internal:") }
       # Below sigtap's own frames is the watched method, and below that its caller.
-      frames = frames.drop_while { _1.path == __FILE__ }.drop(1).reject { _1.path.to_s.start_with?("<internal:") }
+      frames = frames.drop_while { _1.path.to_s.start_with?(HERE) }.drop(1)
       caller = frames.first or return [nil, nil]
       path = caller.absolute_path || caller.path.to_s
       from = "#{@config.place(path)}:#{caller.lineno}"
@@ -368,8 +376,8 @@ module Sigtap
       keywords.empty? ? positional : positional << keywords
     end
 
-    #: (Subject subject, untyped error, String? from, String? entered) -> Finding
-    def finding(subject, error, from, entered)
+    #: (Subject subject, untyped error) -> Finding
+    def finding(subject, error)
       kind = KINDS.fetch(error.class)
       name = nil #: String?
       expected, given =
@@ -381,7 +389,7 @@ module Sigtap
         when "no overload" then [error.method_types.join(" | "), nil]
         else [error.method_type.to_s, nil]
         end
-      Finding.new(method: subject.label, kind:, name:, expected:, given:, at: subject.at, from:, entered:)
+      Finding.new(method: subject.label, kind:, name:, expected:, given:, at: subject.at)
     end
 
     # The method's own name for the parameter the checker found wrong. The
