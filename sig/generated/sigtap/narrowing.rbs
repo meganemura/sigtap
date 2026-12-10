@@ -21,6 +21,8 @@ module Sigtap
                   | (?index: Integer?, ?where: String, ?declared: String, ?unseen: Array[untyped]) -> instance
     end
 
+    # `left` counts the calls that ended in a raise or a throw: they gave
+    # arguments and returned nothing.
     class Watch < Struct[String | String? | Array[Slot] | Integer]
       attr_accessor label(): String
 
@@ -30,8 +32,10 @@ module Sigtap
 
       attr_accessor calls(): Integer
 
-      def self.new: (?String label, ?String? at, ?Array[Slot] slots, ?Integer calls) -> instance
-                  | (?label: String, ?at: String?, ?slots: Array[Slot], ?calls: Integer) -> instance
+      attr_accessor left(): Integer
+
+      def self.new: (?String label, ?String? at, ?Array[Slot] slots, ?Integer calls, ?Integer left) -> instance
+                  | (?label: String, ?at: String?, ?slots: Array[Slot], ?calls: Integer, ?left: Integer) -> instance
     end
 
     # : () -> void
@@ -45,12 +49,14 @@ module Sigtap
     # : (untyped key) -> bool
     def pending?: (untyped key) -> bool
 
-    # Takes one call. The block says whether a value is of a type.
+    # Takes one call. `early` says it ended in a raise or a throw. The block
+    # says whether a value is of a type.
     # : (untyped key, Array[untyped] values, untyped result, bool early) { (untyped, untyped) -> boolish } -> void
     def see: (untyped key, Array[untyped] values, untyped result, bool early) { (untyped, untyped) -> boolish } -> void
 
-    # A row for each place of each method that was called, also where every type was used:
-    # a type counts as never used only when no process used it.
+    # A row for each place of each method that was called, also where every
+    # type was used: a type counts as not used only when no process used it.
+    # A return value has a row only when a call returned.
     # : () -> Array[Hash[String, untyped]]
     def rows: () -> Array[Hash[String, untyped]]
 

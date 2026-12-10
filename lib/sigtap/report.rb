@@ -26,6 +26,7 @@ module Sigtap
       :declared, #: String
       :unseen,   #: Array[String]
       :calls,    #: Integer
+      :left,     #: Integer
       :at        #: String?
     )
 
@@ -54,9 +55,10 @@ module Sigtap
           elsif (t = entry["trouble"])
             troubles[[t["subject"], t["message"]]] = true
           elsif (n = entry["narrow"])
-            narrow = (narrows[[n["method"], n["where"], n["declared"]]] ||= { "unseen" => n["unseen"], "calls" => 0, "at" => n["at"] })
+            narrow = (narrows[[n["method"], n["where"], n["declared"]]] ||= { "unseen" => n["unseen"], "calls" => 0, "left" => 0, "at" => n["at"] })
             narrow["unseen"] &= n["unseen"]
             narrow["calls"] += n["calls"]
+            narrow["left"] += n["left"].to_i
           elsif (c = entry["counts"])
             c.each { |name, n| counts[name] += n }
           end
@@ -68,7 +70,9 @@ module Sigtap
         }.sort_by { [_1.method, _1.kind, _1.name.to_s, _1.expected] },
         troubles: troubles.keys.sort,
         narrows: narrows.reject { |_, narrow| narrow["unseen"].empty? }
-          .map { |(method, where, declared), narrow| Narrow.new(method:, where:, declared:, unseen: narrow["unseen"], calls: narrow["calls"], at: narrow["at"]) }
+          .map { |(method, where, declared), narrow|
+            Narrow.new(method:, where:, declared:, unseen: narrow["unseen"], calls: narrow["calls"], left: narrow["left"], at: narrow["at"])
+          }
           .sort_by { [-_1.calls, _1.method, _1.where] },
         counts: counts,
         processes: files.size
@@ -91,10 +95,7 @@ module Sigtap
     def to_text
       lines = rows.flat_map { finding_lines(_1) }
       lines += troubles.map { |subject, message| "not watched: #{subject}: #{message}" }
-      lines += narrows.map do |narrow|
-        "narrow: #{narrow.method}: #{narrow.where} is #{narrow.declared}, never #{narrow.unseen.join(", ")} " \
-          "(#{narrow.calls} #{narrow.calls == 1 ? "call" : "calls"})#{" at #{narrow.at}" if narrow.at}"
-      end
+      lines += narrows.map { narrow_line(_1) }
       lines << summary
       lines.join("\n") + "\n"
     end
@@ -121,6 +122,16 @@ module Sigtap
       places << "entered from #{row.entered.join(", ")}" unless row.entered.empty?
       head = "#{row.method}: #{[row.kind, row.name].compact.join(" ")} expected #{row.expected}#{given} (#{row.count} #{row.count == 1 ? "check" : "checks"})"
       places.empty? ? [head] : [head, "  #{places.join(", ")}"]
+    end
+
+    # Says what the calls did, and not what the code can do: a path no call
+    # took may still give the type.
+    #: (Narrow narrow) -> String
+    def narrow_line(narrow)
+      verb = narrow.where == "return" ? "returned" : "gave"
+      left = narrow.left.positive? ? ", #{narrow.left} more did not return" : ""
+      "narrow: #{narrow.method}: #{narrow.where} is #{narrow.declared}, no call #{verb} #{narrow.unseen.join(", ")} " \
+        "(#{narrow.calls} #{narrow.calls == 1 ? "call" : "calls"}#{left})#{" at #{narrow.at}" if narrow.at}"
     end
 
     #: () -> String

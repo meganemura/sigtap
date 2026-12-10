@@ -117,8 +117,8 @@ class RunTest < Minitest::Test
     TEXT
   end
 
-  # The fixture reads its caller, throws, raises, yields, and calls methods
-  # that share a body. Its output is the same watched and not.
+  # The fixture reads its caller, throws, raises, rescues, retries, yields,
+  # and calls methods that share a body. Its output is the same watched and not.
   def test_watching_changes_nothing_the_code_can_see_and_reports_only_real_breaks
     plain, = Open3.capture2(RbConfig.ruby, "lib/edges.rb", chdir: File.expand_path("fixtures/edges", __dir__))
     out, = sigtap("edges", "run", "--sample", "all", "--", RbConfig.ruby, "lib/edges.rb")
@@ -127,12 +127,14 @@ class RunTest < Minitest::Test
     assert_match(/\A(Object#)?main\nthrown\nrefused\n/, plain)
     assert_equal <<~TEXT, out.delete_prefix(plain)
       Edges.greet: argument loud expected bool, given nil (1 check)
-        at lib/edges.rb:16, called from lib/edges.rb:44
+        at lib/edges.rb:16, called from lib/edges.rb:59
       Edges.greet: argument name expected ::String, given Symbol (1 check)
-        at lib/edges.rb:16, called from lib/edges.rb:45
+        at lib/edges.rb:16, called from lib/edges.rb:60
+      Edges.number: return expected ::Integer, given nil (1 check)
+        at lib/edges.rb:20, called from lib/edges.rb:62
       Edges::Box#large: argument count expected ::Integer, given Symbol (1 check)
-        at lib/edges.rb:31, called from lib/edges.rb:49
-      3 findings: 16 methods of 2 classes watched in 1 process, 13 of 13 calls checked, 0 methods released
+        at lib/edges.rb:46, called from lib/edges.rb:66
+      4 findings: 20 methods of 2 classes watched in 1 process, 16 of 16 calls checked, 0 methods released
     TEXT
   end
 
@@ -163,11 +165,14 @@ class RunTest < Minitest::Test
     out, _, status = sigtap("depot", "run", "--narrow", "--", RbConfig.ruby, "lib/depot.rb")
 
     # `size` takes a String and an Array, as its signature says, so it has no line.
+    # `parse` returns a nil of its own after it rescues, so it has none either.
+    # `fetch` ends one call with a raise, which is no nil it returned.
     assert_equal <<~TEXT, out
-      narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls) at lib/depot.rb:5
-      narrow: Depot.find: argument note is ::String?, never ::String (4 calls) at lib/depot.rb:5
-      narrow: Depot.find: return is ::String?, never nil (4 calls) at lib/depot.rb:5
-      0 findings: 2 methods of 1 classes watched in 1 process, 3 of 6 calls checked, 0 methods released
+      narrow: Depot.find: argument id is ::Integer | ::String, no call gave ::String (4 calls) at lib/depot.rb:5
+      narrow: Depot.find: argument note is ::String?, no call gave ::String (4 calls) at lib/depot.rb:5
+      narrow: Depot.find: return is ::String?, no call returned nil (4 calls) at lib/depot.rb:5
+      narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more did not return) at lib/depot.rb:19
+      0 findings: 4 methods of 1 classes watched in 1 process, 7 of 10 calls checked, 0 methods released
     TEXT
     assert_equal 0, status
   end
@@ -176,13 +181,13 @@ class RunTest < Minitest::Test
     out, = sigtap("depot", "run", "--narrow", "--", RbConfig.ruby, "lib/depot.rb", env: { "FORK" => "1" })
 
     refute_includes out, "argument id"
-    assert_includes out, "narrow: Depot.find: return is ::String?, never nil (5 calls)"
+    assert_includes out, "narrow: Depot.find: return is ::String?, no call returned nil (5 calls)"
   end
 
   def test_a_method_with_a_type_no_call_used_is_not_let_go
     out, = sigtap("depot", "run", "--narrow", "--sample", "shapes:2", "--", RbConfig.ruby, "lib/depot.rb", env: { "VISITS" => "9" })
 
-    assert_includes out, "narrow: Depot.find: return is ::String?, never nil (10 calls)"
+    assert_includes out, "narrow: Depot.find: return is ::String?, no call returned nil (10 calls)"
     assert_includes out, "0 methods released"
   end
 

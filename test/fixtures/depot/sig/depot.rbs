@@ -1,4 +1,6 @@
 module Depot
   def self.find: (Integer | String id, ?String? note, ?strict: bool) -> String?
   def self.size: (String | Array[Integer] of) -> Integer
+  def self.parse: (String text) -> Integer?
+  def self.fetch: (Integer id) -> String?
 end

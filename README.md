@@ -61,14 +61,15 @@ A signature can be right and still too wide: `String?` where nil never arrives, 
 ```console
 $ bundle exec sigtap run --narrow -- bundle exec rake test
 ...
-narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls) at lib/depot.rb:5
-narrow: Depot.find: argument note is ::String?, never ::String (4 calls) at lib/depot.rb:5
-narrow: Depot.find: return is ::String?, never nil (4 calls) at lib/depot.rb:5
+narrow: Depot.find: argument id is ::Integer | ::String, no call gave ::String (4 calls) at lib/depot.rb:5
+narrow: Depot.find: argument note is ::String?, no call gave ::String (4 calls) at lib/depot.rb:5
+narrow: Depot.find: return is ::String?, no call returned nil (4 calls) at lib/depot.rb:5
+narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more did not return) at lib/depot.rb:19
 ```
 
-A line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it.
+A line says what the calls of this run did, and not what the code can do: a path no call took may still give the type. So a line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it.
 
-sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as never used only when no process of the run used it. A method with such a line is not let go by sampling, so its number of calls is the whole run's.
+sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as not used only when no process of the run used it. A call that ended in a raise returned nothing: it is not counted for the return value, and the line says how many such calls there were. A method with such a line is not let go by sampling, so its number of calls is the whole run's.
 
 ## What is watched
 
@@ -81,7 +82,7 @@ A `not watched:` line names what sigtap could not look at, and why. The code run
 - **A method Ruby does not run as Ruby code is not watched.** `attr_reader`, `attr_writer`, and the members of a `Data` or a `Struct` are such methods. So is a method whose parameters have no name (`*`, `**`, `...`, a destructured parameter).
 - **A block is not seen.** sigtap checks the arguments and the return value of a call, and not what the method yields or what the block returns.
 - **A nil in an optional parameter may be the default.** A trace sees a parameter after its default is in. When the default is written as a value that is never nil (`loud: false`), a nil there is the caller's and is checked. Otherwise (`greeting = nil`, `limit = default_limit`) a nil is taken as "not given".
-- **A nil return after a raise is not checked.** A method that leaves by `raise` or `throw` returns nil to a trace. When a raise or a throw happened while the method ran and it returned nil, sigtap checks its arguments only.
+- **A nil after a throw is not checked.** A method that leaves by `raise` or `throw` returns nil to a trace. sigtap counts each raise and each rescue clause that takes one, so it tells a raise that ends the call from a nil the method returned after a rescue of its own. Ruby tells a trace nothing of a `throw` or a `catch`: when a throw happened while the method ran and it returned nil, sigtap checks its arguments only. The same holds after a raise that C code took with no rescue clause, or that an `ensure` ended with a `return`.
 - **Sampling can miss a break.** A method that is let go is not seen again in that process. `--sample all` sees every call.
 - **A process that ends with `exit!`, or is killed, writes nothing.**
 - sigtap calls RBS::Test's type checker, which is not a public API, so it allows one major version of rbs.

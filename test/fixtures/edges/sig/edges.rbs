@@ -5,6 +5,8 @@ module Edges
   def self?.each_twice: (Array[Integer] list) { (Integer) -> void } -> Array[Integer]
   def self?.greet: (String name, ?String greeting, ?loud: bool) -> String
   def self?.total: (*Integer numbers, **Integer options) -> Integer
+  def self?.number: (String text) -> Integer
+  def self?.patient: (?Array[Integer] tries) -> Integer
 
   class Box
     attr_reader content: Integer

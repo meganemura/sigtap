@@ -16,6 +16,21 @@ module Edges
   def greet(name, greeting = nil, loud: false) = "#{greeting || "hello"} #{name}#{"!" if loud}"
 
   def total(*numbers, **options) = numbers.sum + options.size
+
+  def number(text)
+    Integer(text)
+  rescue ArgumentError
+    nil
+  end
+
+  def patient(tries = [])
+    tries << 1
+    raise "again" if tries.size < 2
+
+    tries.size
+  rescue RuntimeError
+    retry
+  end
 end
 
 class Edges::Box
@@ -44,6 +59,8 @@ puts Edges.greet("ann")
 puts Edges.greet("bob", loud: nil) # breaks: nil where the default is false
 puts Edges.greet(:cy, "hi")        # breaks: Symbol
 puts Edges.total(1, 2, a: 1)
+puts Edges.number("7"), Edges.number("seven").inspect # breaks: the nil is the method's own, after its rescue
+puts Edges.patient
 box = Edges::Box.new("tea")
 puts box.open, box.unpack, box.content
 puts box.small, box.large(:two)    # breaks: Symbol

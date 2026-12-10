@@ -24,9 +24,15 @@ module Sigtap
     # Kinds of parameter whose value is an argument of the call.
     ARGUMENTS = %i[req opt rest keyreq key keyrest].freeze #: Array[Symbol]
     FIRM = { opt: :req, key: :keyreq }.freeze #: Hash[Symbol, Symbol]
-    # The fiber's calls that have not returned yet, and its raises and throws so far.
+    # The fiber's calls that have not returned yet, as runs of WIDTH: the
+    # method's key, its arguments, and the fiber's two counts below when it began.
     CALLS = :__sigtap_calls__
-    EXITS = :__sigtap_exits__
+    WIDTH = 4
+    # Raises not yet rescued, and throws so far, of the fiber.
+    RAISED = :__sigtap_raised__
+    THROWN = :__sigtap_thrown__
+    # The method on top of CALLS, when a rescue clause of its own just ran.
+    RESCUED = :__sigtap_rescued__
     BUSY = :__sigtap_busy__
 
     KINDS = {
@@ -49,19 +55,34 @@ module Sigtap
     STACK = 80
     POSITIONAL = %i[req opt rest].freeze #: Array[Symbol]
 
-    # A method that leaves by `throw` returns nil to the trace, as a method
-    # that returns nil does. Ruby tells a trace of a raise and not of a throw.
+    # A method that leaves by `raise` or `throw` returns nil to the trace, as
+    # a method that returns nil does. A raise is told from a nil by counting:
+    # Ruby tells a trace of each raise and of each rescue clause that takes
+    # one, so a raise that began after the call and that no clause has taken
+    # is the one that ends the call. Ruby tells a trace nothing of a throw or
+    # of a `catch`, so after a throw a nil stays in doubt.
     module ThrowSeen
       #: (*untyped) -> bot
       def throw(*)
-        Tap.left_early
+        Thread.current[THROWN] = Thread.current[THROWN].to_i + 1
         super
       end
     end
 
     #: () -> void
-    def self.left_early
-      Thread.current[EXITS] = Thread.current[EXITS].to_i + 1
+    def self.raised
+      Thread.current[RAISED] = Thread.current[RAISED].to_i + 1
+    end
+
+    # `retry` runs a method again in the frame it has: Ruby tells a trace of
+    # a second call and of one return. The method on top is remembered here,
+    # so the second call can take the place of the first.
+    #: (TracePoint tp) -> void
+    def self.rescued(tp)
+      fiber = Thread.current
+      fiber[RAISED] = fiber[RAISED].to_i - 1
+      top = fiber[CALLS]&.[](-WIDTH) or return
+      fiber[RESCUED] = top if top[1].equal?(tp.method_id) && top[0].equal?(tp.defined_class)
     end
 
     #: (Config config, Ledger ledger) -> Tap
@@ -94,7 +115,8 @@ module Sigtap
       return unless @builder
 
       Kernel.prepend(ThrowSeen)
-      TracePoint.new(:raise) { Tap.left_early }.enable
+      TracePoint.new(:raise) { Tap.raised }.enable
+      TracePoint.new(:rescue) { |tp| Tap.rescued(tp) }.enable
       TracePoint.new(:end) { |tp| class_ended(tp.self, tp.path) }.enable
     end
 
@@ -181,11 +203,18 @@ module Sigtap
         calls = (fiber[CALLS] ||= [])
         if tp.event == :call
           binding = tp.binding or next
-          calls << key << locals.map { binding.local_variable_get(_1) } << fiber[EXITS]
+          if fiber[RESCUED].equal?(key)
+            fiber[RESCUED] = nil
+            calls.pop(WIDTH) if calls[-WIDTH].equal?(key)
+          end
+          calls << key << locals.map { binding.local_variable_get(_1) } << fiber[RAISED].to_i << fiber[THROWN]
         elsif (start = calls.rindex { _1.equal?(key) })
+          fiber[RESCUED] = nil if fiber[RESCUED].equal?(key)
           # A method let go while it ran leaves its call above this one.
-          _, values, exits = calls.slice!(start..)
-          returned(key, subject, values, tp.return_value, !exits.equal?(fiber[EXITS]))
+          _, values, raised, thrown = calls.slice!(start..)
+          result = tp.return_value
+          left = result.nil? && (fiber[RAISED].to_i > raised || !thrown.equal?(fiber[THROWN]))
+          returned(key, subject, values, result, left)
         end
       end
       tap.enable(target: body)
@@ -196,13 +225,12 @@ module Sigtap
       @ledger.count(:untraceable)
     end
 
-    #: (untyped key, Subject subject, Array[untyped] values, untyped result, bool left_early) -> void
-    def returned(key, subject, values, result, left_early)
+    # `early` says the call left by a raise or a throw, and `result` is no return value.
+    #: (untyped key, Subject subject, Array[untyped] values, untyped result, bool early) -> void
+    def returned(key, subject, values, result, early)
       fiber = Thread.current
       fiber[BUSY] = true
       @ledger.count(:calls)
-      # A nil after a raise or a throw is most often the raise or the throw, so it is no return value.
-      early = left_early && result.nil?
       shape = [values.map { Shape.of(_1) }, early ? :early : Shape.of(result)]
       verdict = @lock.synchronize { @sampling.see(key, shape) }
       check(subject, values, result, early) if verdict.check

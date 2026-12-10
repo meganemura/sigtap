@@ -43,14 +43,16 @@ module Sigtap
 
       attr_reader calls(): Integer
 
+      attr_reader left(): Integer
+
       attr_reader at(): String?
 
-      def self.new: (String method, String where, String declared, Array[String] unseen, Integer calls, String? at) -> instance
-                  | (method: String, where: String, declared: String, unseen: Array[String], calls: Integer, at: String?) -> instance
+      def self.new: (String method, String where, String declared, Array[String] unseen, Integer calls, Integer left, String? at) -> instance
+                  | (method: String, where: String, declared: String, unseen: Array[String], calls: Integer, left: Integer, at: String?) -> instance
 
-      def self.members: () -> [ :method, :where, :declared, :unseen, :calls, :at ]
+      def self.members: () -> [ :method, :where, :declared, :unseen, :calls, :left, :at ]
 
-      def members: () -> [ :method, :where, :declared, :unseen, :calls, :at ]
+      def members: () -> [ :method, :where, :declared, :unseen, :calls, :left, :at ]
     end
 
     attr_reader rows: Array[Row]
@@ -84,6 +86,11 @@ module Sigtap
     # lines that called it, and the lines outside the checked code that led there.
     # : (Row row) -> Array[String]
     def finding_lines: (Row row) -> Array[String]
+
+    # Says what the calls did, and not what the code can do: a path no call
+    # took may still give the type.
+    # : (Narrow narrow) -> String
+    def narrow_line: (Narrow narrow) -> String
 
     # : () -> String
     def summary: () -> String

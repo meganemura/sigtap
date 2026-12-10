@@ -18,11 +18,14 @@ module Sigtap
       :unseen    #: Array[untyped]
     )
 
+    # `left` counts the calls that ended in a raise or a throw: they gave
+    # arguments and returned nothing.
     Watch = Struct.new(
       :label, #: String
       :at,    #: String?
       :slots, #: Array[Slot]
-      :calls  #: Integer
+      :calls, #: Integer
+      :left   #: Integer
     )
 
     #: () -> void
@@ -42,7 +45,7 @@ module Sigtap
       slots = argument_slots(function, parameters)
       result = slot(nil, "return", function.return_type)
       slots << result if result
-      @watches[key] = Watch.new(label:, at:, slots:, calls: 0) unless slots.empty?
+      @watches[key] = Watch.new(label:, at:, slots:, calls: 0, left: 0) unless slots.empty?
       !slots.empty?
     end
 
@@ -50,12 +53,14 @@ module Sigtap
     #: (untyped key) -> bool
     def pending?(key) = @watches[key]&.slots&.any? { !_1.unseen.empty? } || false
 
-    # Takes one call. The block says whether a value is of a type.
+    # Takes one call. `early` says it ended in a raise or a throw. The block
+    # says whether a value is of a type.
     #: (untyped key, Array[untyped] values, untyped result, bool early) { (untyped, untyped) -> boolish } -> void
     def see(key, values, result, early)
       watch = @watches[key] or return
       forget_calls unless @pid == Process.pid
       watch.calls += 1
+      watch.left += 1 if early
       watch.slots.each do |slot|
         index = slot.index
         next if slot.unseen.empty? || (index.nil? && early)
@@ -65,14 +70,18 @@ module Sigtap
       end
     end
 
-    # A row for each place of each method that was called, also where every type was used:
-    # a type counts as never used only when no process used it.
+    # A row for each place of each method that was called, also where every
+    # type was used: a type counts as not used only when no process used it.
+    # A return value has a row only when a call returned.
     #: () -> Array[Hash[String, untyped]]
     def rows
       @watches.each_value.select { _1.calls.positive? }.flat_map do |watch|
-        watch.slots.map do |slot|
-          { "narrow" => { "method" => watch.label, "where" => slot.where, "declared" => slot.declared,
-                          "unseen" => slot.unseen.map(&:to_s), "calls" => watch.calls, "at" => watch.at } }
+        watch.slots.filter_map do |slot|
+          calls = slot.index ? watch.calls : watch.calls - watch.left
+          next if calls.zero?
+
+          { "narrow" => { "method" => watch.label, "where" => slot.where, "declared" => slot.declared, "unseen" => slot.unseen.map(&:to_s),
+                          "calls" => calls, "left" => slot.index ? 0 : watch.left, "at" => watch.at } }
         end
       end
     end
@@ -83,7 +92,10 @@ module Sigtap
     #: () -> void
     def forget_calls
       @pid = Process.pid
-      @watches.each_value { _1.calls = 0 }
+      @watches.each_value do |watch|
+        watch.calls = 0
+        watch.left = 0
+      end
     end
 
     #: (RBS::Types::Function function, Array[[Symbol, Symbol]] parameters) -> Array[Slot]

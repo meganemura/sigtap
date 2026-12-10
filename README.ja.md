@@ -70,17 +70,21 @@ nil が一度も来ない `String?` や、どの呼び出し側も String を渡
 ```console
 $ bundle exec sigtap run --narrow -- bundle exec rake test
 ...
-narrow: Depot.find: argument id is ::Integer | ::String, never ::String (4 calls) at lib/depot.rb:5
-narrow: Depot.find: argument note is ::String?, never ::String (4 calls) at lib/depot.rb:5
-narrow: Depot.find: return is ::String?, never nil (4 calls) at lib/depot.rb:5
+narrow: Depot.find: argument id is ::Integer | ::String, no call gave ::String (4 calls) at lib/depot.rb:5
+narrow: Depot.find: argument note is ::String?, no call gave ::String (4 calls) at lib/depot.rb:5
+narrow: Depot.find: return is ::String?, no call returned nil (4 calls) at lib/depot.rb:5
+narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more did not return) at lib/depot.rb:19
 ```
 
-1 行は証拠で、どうするかは読む人が決めます。
+1 行が言うのは、この実行の呼び出しがしたことで、コードにできることではありません。
+どの呼び出しも通らなかった道が、その型を渡したり返したりするかもしれません。
+だから 1 行は証拠で、どうするかは読む人が決めます。
 シグネチャを狭めるのか、書かれていないテストがあるのか、です。
 これはずれではないので、`--fail` は数えません。
 
 sigtap が見るのは、オーバーロードが 1 つのシグネチャを持つメソッドの引数と戻り値で、型が省略可能(`T?`)か union の場所です。
-ある型を「一度も使われなかった」と数えるのは、その実行のどのプロセスも使わなかったときだけです。
+ある型を「使われなかった」と数えるのは、その実行のどのプロセスも使わなかったときだけです。
+raise で終わった呼び出しは何も返していないので、戻り値の回数には入れず、そういう呼び出しが何回あったかを行に出します。
 こういう行を持つメソッドは間引きで手放さないので、呼び出しの回数は実行全体の回数です。
 
 ## 何を見るか
@@ -98,7 +102,7 @@ sigtap が見るのは、オーバーロードが 1 つのシグネチャを持�
 - **Ruby のコードとして動かないメソッドは見ません。** `attr_reader`、`attr_writer`、`Data` や `Struct` のメンバーがそうです。名前のない引数(`*`、`**`、`...`、分解して受ける引数)を持つメソッドも見ません。
 - **ブロックは見ません。** sigtap が検査するのは呼び出しの引数と戻り値です。メソッドがブロックに渡す値と、ブロックが返す値は検査しません。
 - **省略できる引数の nil は、既定値かもしれません。** TracePoint には、既定値が入ったあとの引数が見えます。既定値が nil にならない値で書かれているとき(`loud: false`)、そこにある nil は呼び出し側が渡したものなので検査します。それ以外(`greeting = nil`、`limit = default_limit`)の nil は「渡されなかった」と読みます。
-- **raise のあとの nil は戻り値として検査しません。** `raise` や `throw` で抜けたメソッドは、TracePoint には nil を返したように見えます。メソッドが動いている間に raise か throw があり、nil が返ったときは、引数だけを検査します。
+- **throw のあとの nil は検査しません。** `raise` や `throw` で抜けたメソッドは、TracePoint には nil を返したように見えます。sigtap は raise と、それを受けた rescue 節を数えるので、呼び出しを終わらせた raise と、メソッドが自分で rescue したあとに返した nil を見分けます。`throw` と `catch` は TracePoint に伝わりません。メソッドが動いている間に throw があり、nil が返ったときは、引数だけを検査します。C のコードが rescue 節なしで受けた raise や、`ensure` の中の `return` で終わった raise のあとも同じです。
 - **間引きはずれを見逃すことがあります。** 手放したメソッドは、そのプロセスではもう見ません。`--sample all` はすべての呼び出しを見ます。
 - **`exit!` で終わるプロセスや、kill されたプロセスは何も書きません。**
 - sigtap は RBS::Test の型チェッカーを呼びます。これは公開 API ではないので、rbs はメジャーバージョン 1 つだけを許しています。

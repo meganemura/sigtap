@@ -22,10 +22,19 @@ module Sigtap
 
     FIRM: Hash[Symbol, Symbol]
 
-    # The fiber's calls that have not returned yet, and its raises and throws so far.
+    # The fiber's calls that have not returned yet, as runs of WIDTH: the
+    # method's key, its arguments, and the fiber's two counts below when it began.
     CALLS: ::Symbol
 
-    EXITS: ::Symbol
+    WIDTH: ::Integer
+
+    # Raises not yet rescued, and throws so far, of the fiber.
+    RAISED: ::Symbol
+
+    THROWN: ::Symbol
+
+    # The method on top of CALLS, when a rescue clause of its own just ran.
+    RESCUED: ::Symbol
 
     BUSY: ::Symbol
 
@@ -56,15 +65,25 @@ module Sigtap
 
     POSITIONAL: Array[Symbol]
 
-    # A method that leaves by `throw` returns nil to the trace, as a method
-    # that returns nil does. Ruby tells a trace of a raise and not of a throw.
+    # A method that leaves by `raise` or `throw` returns nil to the trace, as
+    # a method that returns nil does. A raise is told from a nil by counting:
+    # Ruby tells a trace of each raise and of each rescue clause that takes
+    # one, so a raise that began after the call and that no clause has taken
+    # is the one that ends the call. Ruby tells a trace nothing of a throw or
+    # of a `catch`, so after a throw a nil stays in doubt.
     module ThrowSeen
       # : (*untyped) -> bot
       def throw: (*untyped) -> bot
     end
 
     # : () -> void
-    def self.left_early: () -> void
+    def self.raised: () -> void
+
+    # `retry` runs a method again in the frame it has: Ruby tells a trace of
+    # a second call and of one return. The method on top is remembered here,
+    # so the second call can take the place of the first.
+    # : (TracePoint tp) -> void
+    def self.rescued: (TracePoint tp) -> void
 
     # : (Config config, Ledger ledger) -> Tap
     def self.start: (Config config, Ledger ledger) -> Tap
@@ -94,8 +113,9 @@ module Sigtap
     # : (untyped key, UnboundMethod body, Subject subject) -> void
     def trace: (untyped key, UnboundMethod body, Subject subject) -> void
 
-    # : (untyped key, Subject subject, Array[untyped] values, untyped result, bool left_early) -> void
-    def returned: (untyped key, Subject subject, Array[untyped] values, untyped result, bool left_early) -> void
+    # `early` says the call left by a raise or a throw, and `result` is no return value.
+    # : (untyped key, Subject subject, Array[untyped] values, untyped result, bool early) -> void
+    def returned: (untyped key, Subject subject, Array[untyped] values, untyped result, bool early) -> void
 
     # : (Subject subject, Array[untyped] values, untyped result, bool early) -> void
     def check: (Subject subject, Array[untyped] values, untyped result, bool early) -> void
