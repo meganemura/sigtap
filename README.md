@@ -49,6 +49,7 @@ sigtap watches every Ruby process the command starts, and adds up what each one 
   - `--sample POLICY`: `shapes`, the default, checks a call only when its shape is new for the method. `shapes:N` also takes the trace off a method after N calls in a row that repeat a shape: the run is faster, and a break that comes later is not seen. `all` checks every call.
   - `--skip NAMES`: classes and methods to leave alone, separated by commas: `Shop::Cart,Shop::Cart#add,Shop::Pricing.discount`.
   - `--narrow`: also list the types a signature allows and no call used. See below.
+  - `--untyped`: also list where a signature says `untyped`, with the shapes the calls gave there. See below.
   - `--fail`: exit 1 when the command passed and the report is not empty.
   - `--json`: print the report as JSON lines.
   - `--methods`: print every method by name in place of the report: the ones that were watched, and the ones that were not, each with its reason.
@@ -71,6 +72,21 @@ narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more d
 A line says what the calls of this run did, and not what the code can do: a path no call took may still give the type. So a line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it.
 
 sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as not used only when no process of the run used it. A call that ended in a raise returned nothing: it is not counted for the return value, and the line says how many such calls there were. Under `--sample shapes:N`, a method with such a line is not let go, so its number of calls is the whole run's.
+
+## Signatures that say `untyped`
+
+The checker accepts any value where a signature says `untyped`, so no call breaks it and the report says nothing of it. `--untyped` lists those places, with the shapes the calls gave there:
+
+```console
+$ bundle exec sigtap run --untyped -- bundle exec rake test
+...
+untyped: Depot.store: argument note, calls gave String, nil (4 calls) at lib/depot.rb:25
+untyped: Depot.store: return, calls returned Integer, String (3 calls) at lib/depot.rb:25
+```
+
+A line is evidence for writing a real type, and the reader decides which one: the calls of this run may not show every shape the code takes. It is not a finding: `--fail` and the last line do not count it. The JSON row is `{"untyped": {"method", "where", "given", "calls", "at"}}`.
+
+sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is `untyped` itself. `untyped` inside another type (`Array[untyped]`, `untyped?`) is not listed. A line names at most 6 shapes, and ends with `...` when the calls gave more. A call that ended in a raise returned nothing, so it is not counted for the return value. `--untyped` does not change sampling: a method that `--sample shapes:N` lets go keeps the shapes it had.
 
 ## What is watched
 

@@ -56,6 +56,26 @@ module Sigtap
       def members: () -> [ :method, :where, :declared, :unseen, :calls, :left, :at ]
     end
 
+    # A place a signature says `untyped`, and the shapes the calls of every process gave there.
+    class UntypedPlace < Data
+      attr_reader method(): String
+
+      attr_reader where(): String
+
+      attr_reader given(): Array[String]
+
+      attr_reader calls(): Integer
+
+      attr_reader at(): String?
+
+      def self.new: (String method, String where, Array[String] given, Integer calls, String? at) -> instance
+                  | (method: String, where: String, given: Array[String], calls: Integer, at: String?) -> instance
+
+      def self.members: () -> [ :method, :where, :given, :calls, :at ]
+
+      def members: () -> [ :method, :where, :given, :calls, :at ]
+    end
+
     # Why a method or a class of the signatures was not watched: the words
     # for one, the words for a count of one and of many, and a note.
     REASONS: Hash[String, [ String, String, String, String ]]
@@ -65,6 +85,8 @@ module Sigtap
     attr_reader troubles: Array[[ String, String ]]
 
     attr_reader narrows: Array[Narrow]
+
+    attr_reader untyped: Array[UntypedPlace]
 
     attr_reader watched: Array[String]
 
@@ -79,8 +101,8 @@ module Sigtap
     # : (Array[String] dirs) -> Report
     def self.read: (Array[String] dirs) -> Report
 
-    # : (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize: (rows: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    # : (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    def initialize: (rows: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
 
     # : () -> bool
     def clean?: () -> bool
@@ -115,6 +137,9 @@ module Sigtap
     # took may still give the type.
     # : (Narrow narrow) -> String
     def narrow_line: (Narrow narrow) -> String
+
+    # : (UntypedPlace place) -> String
+    def untyped_line: (UntypedPlace place) -> String
 
     # : () -> String
     def summary: () -> String

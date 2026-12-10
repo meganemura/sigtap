@@ -3,4 +3,5 @@ module Depot
   def self.size: (String | Array[Integer] of) -> Integer
   def self.parse: (String text) -> Integer?
   def self.fetch: (Integer id) -> String?
+  def self.store: (untyped note, Integer count) -> untyped
 end

@@ -50,6 +50,7 @@ module Sigtap
         o.on("--methods", "print every method by name, watched or not, in place of the report") { options[:methods] = true }
         o.on("--fail", "exit 1 when the command passed and there is a finding") { options[:fail] = true }
         o.on("--narrow", "also list the types a signature allows and no call used") { options[:narrow] = true }
+        o.on("--untyped", "also list where a signature says untyped, with the shapes the calls gave there") { options[:untyped] = true }
       end
     end
 
@@ -89,6 +90,7 @@ module Sigtap
       env["SIGTAP_SAMPLE"] = options[:sample] if options[:sample]
       env["SIGTAP_SKIP"] = options[:skip] if options[:skip]
       env["SIGTAP_NARROW"] = "1" if options[:narrow]
+      env["SIGTAP_UNTYPED"] = "1" if options[:untyped]
       env
     end
 

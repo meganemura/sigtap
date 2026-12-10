@@ -1,0 +1,82 @@
+# Generated from lib/sigtap/untyped.rb with RBS::Inline
+
+module Sigtap
+  # Keeps, for each place a signature says `untyped` (an argument or the
+  # return value), the shapes real calls gave there. The checker accepts
+  # anything at such a place, so a report says nothing of it unless this
+  # lists what came: the evidence for writing a real type.
+  class Untyped
+    # How many shapes a place keeps in one process, and in a report. A place
+    # that takes many shapes is told by the mark after them, and more names
+    # would only make the line long.
+    KEEP: ::Integer
+
+    MORE: ::String
+
+    # One argument or the return value of a method. `index` is the place of
+    # the argument among the method's parameters, and nil for the return value.
+    class Slot < Struct[Integer? | String | Hash[String, bool] | bool | Integer]
+      attr_accessor index(): Integer?
+
+      attr_accessor where(): String
+
+      attr_accessor given(): Hash[String, bool]
+
+      attr_accessor more(): bool
+
+      attr_accessor calls(): Integer
+
+      def self.new: (?Integer? index, ?String where, ?Hash[String, bool] given, ?bool more, ?Integer calls) -> instance
+                  | (?index: Integer?, ?where: String, ?given: Hash[String, bool], ?more: bool, ?calls: Integer) -> instance
+    end
+
+    class Watch < Struct[String | String? | Array[Slot]]
+      attr_accessor label(): String
+
+      attr_accessor at(): String?
+
+      attr_accessor slots(): Array[Slot]
+
+      def self.new: (?String label, ?String? at, ?Array[Slot] slots) -> instance
+                  | (?label: String, ?at: String?, ?slots: Array[Slot]) -> instance
+    end
+
+    # The shapes as a line shows them: sorted, at most KEEP, and MORE after
+    # them when there were more. `shapes` may hold MORE already.
+    # : (Array[String] shapes) -> Array[String]
+    def self.listed: (Array[String] shapes) -> Array[String]
+
+    # : () -> void
+    def initialize: () -> void
+
+    # Takes a method whose signature has one overload, and says whether it has such a place.
+    # : (untyped key, String label, String? at, Array[RBS::MethodType] method_types, Array[[Symbol, Symbol]] parameters) -> bool
+    def add: (untyped key, String label, String? at, Array[RBS::MethodType] method_types, Array[[ Symbol, Symbol ]] parameters) -> bool
+
+    # Takes the shapes of one call, the ones sampling already took.
+    # `returned` is nil when the call ended in a raise or a throw.
+    # : (untyped key, Array[String] given, String? returned) -> void
+    def see: (untyped key, Array[String] given, String? returned) -> void
+
+    # A row for each place that a call reached.
+    # : () -> Array[Hash[String, untyped]]
+    def rows: () -> Array[Hash[String, untyped]]
+
+    private
+
+    # A forked child starts with the calls its parent saw, and the parent writes those itself.
+    # : () -> void
+    def forget_calls: () -> void
+
+    # : (RBS::Types::Function function, Array[[Symbol, Symbol]] parameters) -> Array[Slot]
+    def argument_slots: (RBS::Types::Function function, Array[[ Symbol, Symbol ]] parameters) -> Array[Slot]
+
+    # Only `untyped` itself: inside another type (`Array[untyped]`,
+    # `untyped?`), the type around it already says something.
+    # : (untyped type) -> bool
+    def untyped?: (untyped type) -> bool
+
+    # : (Integer? index, String where) -> Slot
+    def slot: (Integer? index, String where) -> Slot
+  end
+end

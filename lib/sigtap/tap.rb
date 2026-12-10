@@ -103,6 +103,7 @@ module Sigtap
       @watched = {} #: Hash[untyped, TracePoint]
       @defaults = Defaults.new
       @narrowing = config.narrow ? Narrowing.new : nil #: Narrowing?
+      @untyped = config.untyped ? Untyped.new : nil #: Untyped?
       @declared = [] #: Array[String]
       @nested = {} #: Hash[String, Array[Symbol]]
       @reached = {} #: Hash[String, bool]
@@ -113,11 +114,12 @@ module Sigtap
     # What the process has to say beside its findings: the classes its
     # signatures give methods to, the ones whose body it saw, and the ones
     # that exist with no body in the checked code (a library's class that the
-    # project wrote a signature for), and the rows of `--narrow`.
+    # project wrote a signature for), and the rows of `--narrow` and `--untyped`.
     #: () -> Array[Hash[String, untyped]]
     def rows
       elsewhere = @declared.reject { @reached.key?(_1) }.select { exists?(_1) }
-      [{ "classes" => { "declared" => @declared, "reached" => @reached.keys, "elsewhere" => elsewhere } }] + (@narrowing&.rows || [])
+      [{ "classes" => { "declared" => @declared, "reached" => @reached.keys, "elsewhere" => elsewhere } }] +
+        (@narrowing&.rows || []) + (@untyped&.rows || [])
     end
 
     # A class is watched when its body ends: its methods exist by then.
@@ -254,6 +256,7 @@ module Sigtap
           file, line = body.source_location
           at = file && "#{@config.place(file)}:#{line}"
           @narrowing&.add(key, label, at, method, parameters)
+          @untyped&.add(key, label, at, method.method_types, parameters)
           trace(key, body, Subject.new(label:, at:, parameters:, method:, checker:))
         else
           @ledger.unwatched(label, "unnamed")
@@ -302,7 +305,9 @@ module Sigtap
       fiber = Thread.current
       fiber[BUSY] = true
       @ledger.count(:calls)
-      shape = [values.map { Shape.of(_1) }, early ? :early : Shape.of(result)]
+      given = values.map { Shape.of(_1) }
+      returned = early ? nil : Shape.of(result)
+      shape = [given, returned || :early]
       verdict = @lock.synchronize { @sampling.see(key, shape) }
       found = verdict.check ? check(subject, values, result, early) : verdict.again
       unless found.empty?
@@ -311,6 +316,7 @@ module Sigtap
         found.each { |finding| @ledger.add(finding) { site ||= call_site } }
       end
       @narrowing&.see(key, values, result, early) { |value, type| subject.checker.value(value, type) }
+      @untyped&.see(key, given, returned)
       # A method stays watched while its calls can still use a type no call has used.
       if verdict.release && !@narrowing&.pending?(key)
         @watched[key]&.disable

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# A signature that allows more than the calls use.
+# Signatures that allow more than the calls use, and one that says `untyped`.
 module Depot
   def self.find(id, note = nil, strict: false)
     return nil if strict && id.is_a?(String)
@@ -21,6 +21,12 @@ module Depot
 
     "item #{id}"
   end
+
+  def self.store(note, count)
+    raise ArgumentError, "no room for #{count}" if count > 9
+
+    note ? "#{note} x#{count}" : count
+  end
 end
 
 count = Integer(ENV.fetch("VISITS", "3"))
@@ -36,4 +42,12 @@ begin
 rescue KeyError
   nil
 end
-Process.wait(fork { Depot.find("seven") }) if ENV["FORK"]
+Depot.store("box", 2)
+Depot.store(nil, 3)
+Depot.store(nil, 4)
+begin
+  Depot.store("crate", 10) # gives a note and returns nothing
+rescue ArgumentError
+  nil
+end
+Process.wait(fork { Depot.find("seven") and Depot.store([1], 5) }) if ENV["FORK"]

@@ -31,6 +31,15 @@ module Sigtap
       :at        #: String?
     )
 
+    # A place a signature says `untyped`, and the shapes the calls of every process gave there.
+    UntypedPlace = Data.define(
+      :method, #: String
+      :where,  #: String
+      :given,  #: Array[String]
+      :calls,  #: Integer
+      :at      #: String?
+    )
+
     # Why a method or a class of the signatures was not watched: the words
     # for one, the words for a count of one and of many, and a note.
     REASONS = {
@@ -45,6 +54,7 @@ module Sigtap
     attr_reader :rows #: Array[Row]
     attr_reader :troubles #: Array[[String, String]]
     attr_reader :narrows #: Array[Narrow]
+    attr_reader :untyped #: Array[UntypedPlace]
     attr_reader :watched #: Array[String]
     attr_reader :unwatched #: Hash[String, String]
     attr_reader :released #: Array[String]
@@ -57,6 +67,7 @@ module Sigtap
       troubles = {} #: Hash[[String, String], bool]
       counts = Hash.new(0) #: Hash[String, Integer]
       narrows = {} #: Hash[[String, String, String], Hash[String, untyped]]
+      untyped = {} #: Hash[[String, String], Hash[String, untyped]]
       watched = {} #: Hash[String, bool]
       unwatched = {} #: Hash[String, String]
       released = [] #: Array[String]
@@ -80,6 +91,10 @@ module Sigtap
             narrow["unseen"] &= n["unseen"]
             narrow["calls"] += n["calls"]
             narrow["left"] += n["left"].to_i
+          elsif (y = entry["untyped"])
+            place = (untyped[[y["method"], y["where"]]] ||= { "given" => [], "calls" => 0, "at" => y["at"] })
+            place["given"] |= y["given"]
+            place["calls"] += y["calls"]
           elsif (w = entry["watched"])
             w.each { watched[_1] = true }
           elsif (u = entry["unwatched"])
@@ -107,6 +122,9 @@ module Sigtap
             Narrow.new(method:, where:, declared: declared_type, unseen: narrow["unseen"], calls: narrow["calls"], left: narrow["left"], at: narrow["at"])
           }
           .sort_by { [-_1.calls, _1.method, _1.where] },
+        untyped: untyped.map { |(method, where), place|
+          UntypedPlace.new(method:, where:, given: Untyped.listed(place["given"]), calls: place["calls"], at: place["at"])
+        }.sort_by { [-_1.calls, _1.method, _1.where] },
         watched: watched.keys.sort,
         unwatched: unwatched.reject { |label, _| watched.key?(label) }.sort.to_h,
         released: released.sort,
@@ -115,11 +133,12 @@ module Sigtap
       )
     end
 
-    #: (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize(rows:, troubles:, narrows:, watched:, unwatched:, released:, counts:, processes:)
+    #: (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    def initialize(rows:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:)
       @rows = rows
       @troubles = troubles
       @narrows = narrows
+      @untyped = untyped
       @watched = watched
       @unwatched = unwatched
       @released = released
@@ -135,6 +154,7 @@ module Sigtap
       lines = rows.flat_map { finding_lines(_1) }
       lines += troubles.map { |subject, message| "not watched: #{subject}: #{message}" }
       lines += narrows.map { narrow_line(_1) }
+      lines += untyped.map { untyped_line(_1) }
       reasons = unwatched.values.tally
       REASONS.each do |why, (_, one, many, note)|
         count = reasons[why] or next
@@ -158,6 +178,7 @@ module Sigtap
       entries = rows.map { { "finding" => _1.to_h.transform_keys(&:to_s) } } +
         troubles.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
         narrows.map { { "narrow" => _1.to_h.transform_keys(&:to_s) } } +
+        untyped.map { { "untyped" => _1.to_h.transform_keys(&:to_s) } } +
         unwatched.map { |label, why| { "not_watched" => { "name" => label, "why" => REASONS.fetch(why).first } } } +
         [{ "summary" => totals }]
       entries.map { JSON.generate(_1) }.join("\n") + "\n"
@@ -197,6 +218,13 @@ module Sigtap
       left = narrow.left.positive? ? ", #{narrow.left} more did not return" : ""
       "narrow: #{narrow.method}: #{narrow.where} is #{narrow.declared}, no call #{verb} #{narrow.unseen.join(", ")} " \
         "(#{narrow.calls} #{narrow.calls == 1 ? "call" : "calls"}#{left})#{" at #{narrow.at}" if narrow.at}"
+    end
+
+    #: (UntypedPlace place) -> String
+    def untyped_line(place)
+      verb = place.where == "return" ? "returned" : "gave"
+      "untyped: #{place.method}: #{place.where}, calls #{verb} #{place.given.join(", ")} " \
+        "(#{place.calls} #{place.calls == 1 ? "call" : "calls"})#{" at #{place.at}" if place.at}"
     end
 
     #: () -> String

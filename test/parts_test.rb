@@ -83,6 +83,47 @@ class PartsTest < Minitest::Test
     end
   end
 
+  def test_an_untyped_place_keeps_six_shapes_and_no_return_of_a_call_that_left
+    untyped = Sigtap::Untyped.new
+    method_types = [RBS::Parser.parse_method_type("(untyped a, Array[untyped] b, ?untyped? c, d: untyped) -> untyped")]
+    parameters = [%i[req a], %i[req b], %i[opt c], %i[keyreq d]]
+    assert untyped.add(:m, "M.m", "m.rb:1", method_types, parameters)
+
+    %w[H G F E D C B].each { untyped.see(:m, [_1, "Array", "nil", "nil"], "Integer") }
+    untyped.see(:m, %w[A Array nil nil], nil)
+
+    assert_equal(
+      [{ "untyped" => { "method" => "M.m", "where" => "argument a", "given" => %w[C D E F G H ...], "calls" => 8, "at" => "m.rb:1" } },
+       { "untyped" => { "method" => "M.m", "where" => "argument d", "given" => %w[nil], "calls" => 8, "at" => "m.rb:1" } },
+       { "untyped" => { "method" => "M.m", "where" => "return", "given" => %w[Integer], "calls" => 7, "at" => "m.rb:1" } }],
+      untyped.rows
+    )
+  end
+
+  def test_a_method_with_no_untyped_place_or_with_overloads_is_not_kept
+    untyped = Sigtap::Untyped.new
+    one = RBS::Parser.parse_method_type("(untyped a) -> untyped")
+
+    refute untyped.add(:typed, "M.typed", nil, [RBS::Parser.parse_method_type("(Integer a) -> untyped?")], [%i[req a]])
+    refute untyped.add(:overloaded, "M.overloaded", nil, [one, one], [%i[req a]])
+    assert untyped.add(:quiet, "M.quiet", nil, [one], [%i[req a]])
+    assert_empty untyped.rows
+  end
+
+  def test_a_report_unites_the_shapes_of_an_untyped_place_and_cuts_them_to_six
+    Dir.mktmpdir do |dir|
+      [[%w[A B C D E], 2], [%w[C F G], 3]].each_with_index do |(given, calls), turn|
+        row = { "untyped" => { "method" => "M.m", "where" => "argument a", "given" => given, "calls" => calls, "at" => "m.rb:1" } }
+        File.write(File.join(dir, "#{turn}.jsonl"), "#{JSON.generate(row)}\n")
+      end
+      report = Sigtap::Report.read([dir])
+
+      assert_equal [Sigtap::Report::UntypedPlace.new(method: "M.m", where: "argument a", given: %w[A B C D E F ...], calls: 5, at: "m.rb:1")], report.untyped
+      assert report.clean?
+      assert_equal "untyped: M.m: argument a, calls gave A, B, C, D, E, F, ... (5 calls) at m.rb:1\n", report.to_text.lines.first
+    end
+  end
+
   def test_a_steepfile_is_read_without_steep
     Dir.mktmpdir do |root|
       File.write(File.join(root, "Steepfile"), <<~RUBY)

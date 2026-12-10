@@ -207,9 +207,48 @@ class RunTest < Minitest::Test
       narrow: Depot.find: argument note is ::String?, no call gave ::String (4 calls) at lib/depot.rb:5
       narrow: Depot.find: return is ::String?, no call returned nil (4 calls) at lib/depot.rb:5
       narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more did not return) at lib/depot.rb:19
-      0 findings: 4 methods of 1 class watched in 1 process, 7 of 10 calls checked
+      0 findings: 5 methods of 1 class watched in 1 process, 10 of 14 calls checked
     TEXT
     assert_equal 0, status
+  end
+
+  def test_untyped_lists_the_shapes_the_calls_gave_where_a_signature_says_untyped
+    out, _, status = sigtap("depot", "run", "--untyped", "--fail", "--", RbConfig.ruby, "lib/depot.rb")
+
+    # `count` is an Integer in the signature, so it has no line.
+    # The call that raised gave a note and returned nothing.
+    assert_equal <<~TEXT, out
+      untyped: Depot.store: argument note, calls gave String, nil (4 calls) at lib/depot.rb:25
+      untyped: Depot.store: return, calls returned Integer, String (3 calls) at lib/depot.rb:25
+      0 findings: 5 methods of 1 class watched in 1 process, 10 of 14 calls checked
+    TEXT
+    assert_equal 0, status
+  end
+
+  def test_untyped_places_of_two_processes_are_added_up_and_report_reads_them_again
+    Dir.mktmpdir do |dir|
+      out, = sigtap("depot", "run", "--untyped", "--json", "--dir", dir, "--", RbConfig.ruby, "lib/depot.rb", env: { "FORK" => "1" })
+
+      assert_equal(
+        [{ "untyped" => { "method" => "Depot.store", "where" => "argument note", "given" => ["Array[Integer]", "String", "nil"], "calls" => 5,
+                          "at" => "lib/depot.rb:25" } },
+         { "untyped" => { "method" => "Depot.store", "where" => "return", "given" => %w[Integer String], "calls" => 4, "at" => "lib/depot.rb:25" } }],
+        out.lines.map { JSON.parse(_1) }.select { _1.key?("untyped") }
+      )
+
+      again, _, status = sigtap("depot", "report", dir)
+      assert_includes again, "untyped: Depot.store: argument note, calls gave Array[Integer], String, nil (5 calls) at lib/depot.rb:25\n"
+      assert_equal 0, status
+    end
+  end
+
+  # `store` is let go after its third call, and keeps what the three gave.
+  def test_a_method_with_an_untyped_place_is_let_go_like_any_other
+    out, = sigtap("depot", "run", "--untyped", "--sample", "shapes:1", "--", RbConfig.ruby, "lib/depot.rb")
+
+    assert_includes out, "untyped: Depot.store: argument note, calls gave String, nil (3 calls)"
+    assert_includes out, "untyped: Depot.store: return, calls returned Integer, String (3 calls)"
+    assert_includes out, "let go"
   end
 
   def test_a_type_one_process_used_is_used
@@ -226,10 +265,11 @@ class RunTest < Minitest::Test
     refute_includes out, "let go"
   end
 
-  def test_without_narrow_there_is_no_such_line
+  def test_without_narrow_or_untyped_there_is_no_such_line
     out, = sigtap("depot", "run", "--", RbConfig.ruby, "lib/depot.rb")
 
     refute_includes out, "narrow:"
+    refute_includes out, "untyped:"
   end
 
   def test_a_wrong_sample_is_refused_before_the_command_runs

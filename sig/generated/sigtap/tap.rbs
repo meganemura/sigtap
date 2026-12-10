@@ -97,7 +97,7 @@ module Sigtap
     # What the process has to say beside its findings: the classes its
     # signatures give methods to, the ones whose body it saw, and the ones
     # that exist with no body in the checked code (a library's class that the
-    # project wrote a signature for), and the rows of `--narrow`.
+    # project wrote a signature for), and the rows of `--narrow` and `--untyped`.
     # : () -> Array[Hash[String, untyped]]
     def rows: () -> Array[Hash[String, untyped]]
 
