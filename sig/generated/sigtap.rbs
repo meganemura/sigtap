@@ -1,0 +1,8 @@
+# Generated from lib/sigtap.rb with RBS::Inline
+
+# Watches real calls against a project's RBS signatures and reports the calls
+# that do not fit, without changing what the watched code does. The type
+# check itself is RBS::Test's; sigtap decides which calls to check, keeps
+# the process running when one does not fit, and writes what it saw down.
+module Sigtap
+end

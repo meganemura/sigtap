@@ -1,0 +1,7 @@
+module Label
+  def self.name: (Symbol field) -> String
+end
+
+module Plain
+  def self.twice: (String text) -> String
+end

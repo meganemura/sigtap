@@ -1,0 +1,5 @@
+# Generated from lib/sigtap/version.rb with RBS::Inline
+
+module Sigtap
+  VERSION: String
+end

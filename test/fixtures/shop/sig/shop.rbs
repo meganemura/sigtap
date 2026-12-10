@@ -1,0 +1,14 @@
+module Shop
+  class Cart
+    def initialize: () -> void
+    def add: (String name, Integer price) -> Cart
+    def total: () -> Integer
+    def empty?: () -> bool
+    def names: () -> Array[String]
+  end
+
+  module Pricing
+    def self.discount: (String code) -> Integer
+    def self.label: (Integer amount) -> String
+  end
+end

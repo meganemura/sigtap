@@ -1,0 +1,3 @@
+module Plain
+  def self.twice: (String text) -> String
+end

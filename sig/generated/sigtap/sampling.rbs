@@ -1,0 +1,48 @@
+# Generated from lib/sigtap/sampling.rb with RBS::Inline
+
+module Sigtap
+  # Decides which calls of a method are worth a check. A check costs far more
+  # than the call it checks, and most calls of a method repeat a shape the
+  # method has already been checked with.
+  module Sampling
+    DEFAULT: ::String
+
+    class Verdict < Data
+      attr_reader check(): bool
+
+      attr_reader release(): bool
+
+      def self.new: (bool check, bool release) -> instance
+                  | (check: bool, release: bool) -> instance
+
+      def self.members: () -> [ :check, :release ]
+
+      def members: () -> [ :check, :release ]
+    end
+
+    CHECK: Verdict
+
+    PASS: Verdict
+
+    LAST_PASS: Verdict
+
+    # `all` checks every call. `shapes:N` checks a call only when its shape is
+    # new for the method, and lets the method go after N calls in a row with
+    # no new shape; `shapes:0` never lets go.
+    # : (String text) -> (All | NewShapes)
+    def self.parse: (String text) -> (All | NewShapes)
+
+    class All
+      # : (untyped key, untyped shape) -> Verdict
+      def see: (untyped key, untyped shape) -> Verdict
+    end
+
+    class NewShapes
+      # : (quiet: Integer) -> void
+      def initialize: (quiet: Integer) -> void
+
+      # : (untyped key, untyped shape) -> Verdict
+      def see: (untyped key, untyped shape) -> Verdict
+    end
+  end
+end

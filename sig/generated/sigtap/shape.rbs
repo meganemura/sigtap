@@ -1,0 +1,28 @@
+# Generated from lib/sigtap/shape.rb with RBS::Inline
+
+module Sigtap
+  # The shape of a value: its class, and for a collection the classes of its
+  # first few elements. A finding and a sample speak of shapes, never of
+  # values, so a report holds nothing a production value could leak.
+  module Shape
+    CLASS_OF: UnboundMethod
+
+    NAME_OF: UnboundMethod
+
+    # Enough to tell `Array[String]` from `Array[Symbol]` and cheap on a long list.
+    PEEK: ::Integer
+
+    # A parsed document nests without limit, and a list can hold itself.
+    DEPTH: ::Integer
+
+    # : (untyped value, ?Integer depth) -> String
+    def self.of: (untyped value, ?Integer depth) -> String
+
+    # : (Array[untyped] values, Integer depth) -> String
+    def self.union: (Array[untyped] values, Integer depth) -> String
+
+    # BasicObject has no `class`, and an anonymous class has no name.
+    # : (untyped value) -> String
+    def self.class_name: (untyped value) -> String
+  end
+end

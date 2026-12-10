@@ -1,0 +1,54 @@
+# Generated from lib/sigtap/report.rb with RBS::Inline
+
+module Sigtap
+  # The union of what every process of a run wrote: findings by method, kind,
+  # and expected type, with the shapes that broke each one.
+  class Report
+    class Row < Data
+      attr_reader method(): String
+
+      attr_reader kind(): String
+
+      attr_reader expected(): String
+
+      attr_reader given(): Array[String]
+
+      attr_reader count(): Integer
+
+      def self.new: (String method, String kind, String expected, Array[String] given, Integer count) -> instance
+                  | (method: String, kind: String, expected: String, given: Array[String], count: Integer) -> instance
+
+      def self.members: () -> [ :method, :kind, :expected, :given, :count ]
+
+      def members: () -> [ :method, :kind, :expected, :given, :count ]
+    end
+
+    attr_reader rows: Array[Row]
+
+    attr_reader troubles: Array[[ String, String ]]
+
+    attr_reader counts: Hash[String, Integer]
+
+    attr_reader processes: Integer
+
+    # : (String dir) -> Report
+    def self.read: (String dir) -> Report
+
+    # : (rows: Array[Row], troubles: Array[[String, String]], counts: Hash[String, Integer], processes: Integer) -> void
+    def initialize: (rows: Array[Row], troubles: Array[[ String, String ]], counts: Hash[String, Integer], processes: Integer) -> void
+
+    # : () -> bool
+    def clean?: () -> bool
+
+    # : () -> String
+    def to_text: () -> String
+
+    # : () -> String
+    def to_json_lines: () -> String
+
+    private
+
+    # : () -> String
+    def summary: () -> String
+  end
+end

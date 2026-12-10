@@ -1,0 +1,110 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "optparse"
+require "tmpdir"
+require "fileutils"
+
+module Sigtap
+  # The `sigtap` command. `run` starts a command with watching on in every
+  # Ruby process it starts and prints the report; `report` prints a folder a
+  # run left.
+  class CLI
+    USAGE = <<~TEXT
+      Usage: sigtap run [options] -- COMMAND...
+             sigtap report DIR [--json]
+
+      run options:
+    TEXT
+
+    #: (Array[String] argv, ?out: IO | StringIO, ?err: IO | StringIO) -> Integer
+    def self.run(argv, out: $stdout, err: $stderr) = new(out:, err:).run(argv)
+
+    #: (out: IO | StringIO, err: IO | StringIO) -> void
+    def initialize(out:, err:)
+      @out = out
+      @err = err
+    end
+
+    #: (Array[String] argv) -> Integer
+    def run(argv)
+      case argv.first
+      when "run" then run_command(argv.drop(1))
+      when "report" then report(argv.drop(1))
+      else
+        @err.puts(run_options({}).help)
+        2
+      end
+    end
+
+    private
+
+    #: (Hash[Symbol, untyped] options) -> OptionParser
+    def run_options(options)
+      OptionParser.new do |o|
+        o.banner = USAGE
+        o.on("--sample POLICY", "`shapes:N` (default shapes:100) or `all`") { options[:sample] = _1 }
+        o.on("--skip NAMES", "classes and methods to leave alone: Shop::Cart,Shop::Cart#add,Shop.build") { options[:skip] = _1 }
+        o.on("--dir DIR", "keep what each process wrote in DIR") { options[:dir] = _1 }
+        o.on("--json", "print JSON lines") { options[:json] = true }
+        o.on("--fail", "exit 1 when the command passed and there is a finding") { options[:fail] = true }
+      end
+    end
+
+    #: (Array[String] argv) -> Integer
+    def run_command(argv)
+      options = {} #: Hash[Symbol, untyped]
+      command = run_options(options).order(argv)
+      command.shift if command.first == "--"
+      if command.empty?
+        @err.puts(run_options({}).help)
+        return 2
+      end
+      Sampling.parse(options[:sample]) if options[:sample]
+
+      dir = options[:dir] ? File.expand_path(options[:dir]) : Dir.mktmpdir("sigtap")
+      Dir[File.join(dir, "*.jsonl")].each { File.delete(_1) }
+      system(watching(dir, options), *command)
+      status = $?&.exitstatus || 1
+      report = Report.read(dir)
+      FileUtils.remove_entry(dir) unless options[:dir]
+      print(report, options[:json])
+      status.zero? && options[:fail] && !report.clean? ? 1 : status
+    rescue ArgumentError, OptionParser::ParseError => e
+      @err.puts(e.message)
+      2
+    end
+
+    # The setup file goes in by its path: a process of another bundle cannot
+    # find the gem by name, and it must still start.
+    #: (String dir, Hash[Symbol, untyped] options) -> Hash[String, String]
+    def watching(dir, options)
+      env = {
+        "SIGTAP_DIR" => dir,
+        "SIGTAP_ROOT" => Dir.pwd,
+        "RUBYOPT" => [ENV["RUBYOPT"], "-r#{File.join(__dir__.to_s, "setup.rb")}"].compact.join(" ")
+      }
+      env["SIGTAP_SAMPLE"] = options[:sample] if options[:sample]
+      env["SIGTAP_SKIP"] = options[:skip] if options[:skip]
+      env
+    end
+
+    #: (Array[String] argv) -> Integer
+    def report(argv)
+      json = !argv.delete("--json").nil?
+      dir = argv.first
+      unless dir && File.directory?(dir)
+        @err.puts(run_options({}).help)
+        return 2
+      end
+      report = Report.read(dir)
+      print(report, json)
+      report.clean? ? 0 : 1
+    end
+
+    #: (Report report, bool? json) -> void
+    def print(report, json)
+      @out.print(json ? report.to_json_lines : report.to_text)
+    end
+  end
+end

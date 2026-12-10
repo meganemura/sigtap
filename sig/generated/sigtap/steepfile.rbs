@@ -1,0 +1,34 @@
+# Generated from lib/sigtap/steepfile.rb with RBS::Inline
+
+module Sigtap
+  # Reads the signature folders, checked folders, and libraries a Steepfile
+  # names, so a project says them once. It reads the file as text and never
+  # runs it: running it needs Steep, which a test process does not load.
+  module Steepfile
+    class Scope < Data
+      attr_reader signatures(): Array[String]
+
+      attr_reader checked(): Array[String]
+
+      attr_reader libraries(): Array[String]
+
+      def self.new: (Array[String] signatures, Array[String] checked, Array[String] libraries) -> instance
+                  | (signatures: Array[String], checked: Array[String], libraries: Array[String]) -> instance
+
+      def self.members: () -> [ :signatures, :checked, :libraries ]
+
+      def members: () -> [ :signatures, :checked, :libraries ]
+    end
+
+    # What Steep itself assumes for a project with the usual layout.
+    DEFAULT: Scope
+
+    WORDS: Hash[Symbol, Symbol]
+
+    # : (String root) -> Scope
+    def self.read: (String root) -> Scope
+
+    # : (Prism::Node node, Hash[Symbol, Array[String]] found) -> void
+    def self.collect: (Prism::Node node, Hash[Symbol, Array[String]] found) -> void
+  end
+end

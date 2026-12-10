@@ -1,0 +1,35 @@
+# Generated from lib/sigtap/ledger.rb with RBS::Inline
+
+module Sigtap
+  # What one process saw. It is written when the process ends, one file per
+  # process, so processes never share a file and a report is the union of the
+  # files in a folder.
+  class Ledger
+    # : (String dir) -> void
+    def initialize: (String dir) -> void
+
+    # : (Finding finding) -> void
+    def add: (Finding finding) -> void
+
+    # A class sigtap could not watch, or a check that broke. The watched
+    # code runs on either way, and the report says what was not looked at.
+    # : (String subject, Exception error) -> void
+    def trouble: (String subject, Exception error) -> void
+
+    # : (Symbol what) -> void
+    def count: (Symbol what) -> void
+
+    # : () -> void
+    def write: () -> void
+
+    private
+
+    # : () -> void
+    def reset: () -> void
+
+    # A forked child starts with its parent's rows, which the parent writes
+    # itself; the child drops them so the union counts each call once.
+    # : [T] () { () -> T } -> T
+    def own: [T] () { () -> T } -> T
+  end
+end

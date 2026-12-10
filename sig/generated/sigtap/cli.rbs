@@ -1,0 +1,38 @@
+# Generated from lib/sigtap/cli.rb with RBS::Inline
+
+module Sigtap
+  # The `sigtap` command. `run` starts a command with watching on in every
+  # Ruby process it starts and prints the report; `report` prints a folder a
+  # run left.
+  class CLI
+    USAGE: ::String
+
+    # : (Array[String] argv, ?out: IO | StringIO, ?err: IO | StringIO) -> Integer
+    def self.run: (Array[String] argv, ?out: IO | StringIO, ?err: IO | StringIO) -> Integer
+
+    # : (out: IO | StringIO, err: IO | StringIO) -> void
+    def initialize: (out: IO | StringIO, err: IO | StringIO) -> void
+
+    # : (Array[String] argv) -> Integer
+    def run: (Array[String] argv) -> Integer
+
+    private
+
+    # : (Hash[Symbol, untyped] options) -> OptionParser
+    def run_options: (Hash[Symbol, untyped] options) -> OptionParser
+
+    # : (Array[String] argv) -> Integer
+    def run_command: (Array[String] argv) -> Integer
+
+    # The setup file goes in by its path: a process of another bundle cannot
+    # find the gem by name, and it must still start.
+    # : (String dir, Hash[Symbol, untyped] options) -> Hash[String, String]
+    def watching: (String dir, Hash[Symbol, untyped] options) -> Hash[String, String]
+
+    # : (Array[String] argv) -> Integer
+    def report: (Array[String] argv) -> Integer
+
+    # : (Report report, bool? json) -> void
+    def print: (Report report, bool? json) -> void
+  end
+end

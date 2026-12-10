@@ -1,0 +1,35 @@
+# Generated from lib/sigtap/config.rb with RBS::Inline
+
+module Sigtap
+  # What one watched process needs to know. It comes from the environment,
+  # because the watched process is started by someone else's command, and from
+  # the project's Steepfile.
+  class Config
+    # sigtap never watches itself: its ledger would be watched while it writes what it saw.
+    OWN: String
+
+    attr_reader root: String
+
+    attr_reader scope: Steepfile::Scope
+
+    attr_reader skips: Array[String]
+
+    attr_reader sample: String
+
+    attr_reader dir: String
+
+    # : (?Hash[String, String?] env) -> Config
+    def self.from_env: (?Hash[String, String?] env) -> Config
+
+    # : (root: String, scope: Steepfile::Scope, skips: Array[String], sample: String, dir: String) -> void
+    def initialize: (root: String, scope: Steepfile::Scope, skips: Array[String], sample: String, dir: String) -> void
+
+    # : () -> Array[String]
+    def signature_dirs: () -> Array[String]
+
+    # A class is watched when its body is in a folder Steep checks: the same
+    # code the signatures are held to, and never a gem a stub describes.
+    # : (String name, String? path) -> bool
+    def watch_class?: (String name, String? path) -> bool
+  end
+end
