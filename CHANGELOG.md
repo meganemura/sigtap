@@ -15,6 +15,7 @@
 - The report counts what the signatures describe and sigtap did not look at: methods that run in C, methods with a parameter that has no name, methods marked to skip, and classes the run did not load. `--methods` names each of them and each watched method, and the JSON has a `not_watched` row for each.
 - A class that the signatures describe and another library or Ruby defines is counted as one with no class body in the checked code, and no longer as not loaded. An `attr_writer` is counted with the methods that run in C.
 - A class with no body (`Data.define`, `Struct.new`, `Class.new` with a block) is watched when the body of the class around it ends.
+- The last line says how many calls were seen and in how many shapes (`13 calls in 9 shapes`), and no longer `9 of 13 calls checked`.
 - The last line counts each method and each class once, however many processes watched it, and counts only classes with a watched method. It names sampling only when sampling let a method go. The JSON summary has the same keys in every run.
 - The signature folders, the checked folders, and the libraries come from the project's `Steepfile`.
 - `--skip` leaves classes and methods alone. `--fail` turns a finding into exit 1. `--json` prints JSON lines. `--dir` keeps what each process wrote, and `sigtap report DIR` prints it again.

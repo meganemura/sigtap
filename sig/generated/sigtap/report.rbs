@@ -144,6 +144,12 @@ module Sigtap
     # : () -> String
     def summary: () -> String
 
+    # Every call is seen, and a call is checked in full when its shape is new
+    # for the method. "467 of 31,570 calls checked" read as a run that had
+    # looked at little, so the line says calls and shapes.
+    # : () -> String
+    def seen: () -> String
+
     # The number of calls counts no call of a method after sampling let it go,
     # so a report that let methods go says so beside it.
     # : () -> String

@@ -232,7 +232,20 @@ module Sigtap
       "#{rows.size} #{rows.size == 1 ? "finding" : "findings"}: " \
         "#{watched.size} #{watched.size == 1 ? "method" : "methods"} of #{classes} #{classes == 1 ? "class" : "classes"} watched " \
         "in #{processes} #{processes == 1 ? "process" : "processes"}, " \
-        "#{counts["checks"]} of #{counts["calls"]} calls checked#{let_go}"
+        "#{seen}#{let_go}"
+    end
+
+    # Every call is seen, and a call is checked in full when its shape is new
+    # for the method. "467 of 31,570 calls checked" read as a run that had
+    # looked at little, so the line says calls and shapes.
+    #: () -> String
+    def seen
+      calls = counts["calls"]
+      checks = counts["checks"]
+      text = "#{calls} #{calls == 1 ? "call" : "calls"}"
+      return text if calls.zero?
+
+      checks == calls ? "#{text}, each checked" : "#{text} in #{checks} #{checks == 1 ? "shape" : "shapes"}"
     end
 
     # The number of calls counts no call of a method after sampling let it go,

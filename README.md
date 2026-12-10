@@ -29,10 +29,10 @@ Shop::Pricing.discount: argument code expected ::String, given nil (3 calls)
   at lib/shop/pricing.rb:5, called from visit.rb:14
 Shop::Pricing.label: return expected ::String, given nil (1 call)
   at lib/shop/pricing.rb:9, called from visit.rb:16
-4 findings: 7 methods of 2 classes watched in 1 process, 9 of 13 calls checked
+4 findings: 7 methods of 2 classes watched in 1 process, 13 calls in 9 shapes
 ```
 
-The command runs as it always does, and its exit status is the status of `sigtap run`. The report follows its output. Each finding is a question for the reader: is the code wrong, or the signature? The number at its end is how many calls broke the signature that way. The last line says how many calls were checked in full: the others repeated a shape.
+The command runs as it always does, and its exit status is the status of `sigtap run`. The report follows its output. Each finding is a question for the reader: is the code wrong, or the signature? The number at its end is how many calls broke the signature that way. The last line says how many calls sigtap saw, and in how many shapes: a call is checked in full when its shape is new for the method, and every other call repeated a shape.
 
 The line under a finding says where to look: where the method is defined, and up to three lines that made the call. When the caller is checked code itself, `entered from` names the first line of the project outside the checked code on the way there, which is the test or the script that started it:
 
@@ -69,7 +69,7 @@ narrow: Depot.find: return is ::String?, no call returned nil (4 calls) at lib/d
 narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more did not return) at lib/depot.rb:19
 ```
 
-A line says what the calls of this run did, and not what the code can do: a path no call took may still give the type. So a line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it.
+A line says what the calls of this run did, and not what the code can do: a path no call took may still give the type. So a line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it. A union that is there on purpose has a line too: a parameter typed `IO | StringIO`, so that a test can capture the output, has one as long as no test passes an `IO`.
 
 sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as not used only when no process of the run used it. A call that ended in a raise returned nothing: it is not counted for the return value, and the line says how many such calls there were. Under `--sample shapes:N`, a method with such a line is not let go, so its number of calls is the whole run's.
 
@@ -101,7 +101,7 @@ not watched: 4 methods run in C (attr_reader and its like, members of a Data or 
 not watched: 2 methods have a parameter with no name
 not watched: 1 class with signatures was not loaded
 not watched: 1 class has no class body in the checked code (a class of a library or of Ruby that the signatures describe)
-5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
+5 findings: 21 methods of 3 classes watched in 1 process, 18 calls, each checked
 ```
 
 The last of these lines is about signatures the project wrote for code that is not its own, such as a stub of a library's class in `sig-deps`. sigtap does not check those against the library.

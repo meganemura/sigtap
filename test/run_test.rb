@@ -29,7 +29,7 @@ class RunTest < Minitest::Test
         at lib/shop/pricing.rb:5, called from visit.rb:14
       Shop::Pricing.label: return expected ::String, given nil (1 call)
         at lib/shop/pricing.rb:9, called from visit.rb:16
-      4 findings: 7 methods of 2 classes watched in 1 process, 9 of 13 calls checked
+      4 findings: 7 methods of 2 classes watched in 1 process, 13 calls in 9 shapes
     TEXT
     assert_equal "", err
     assert_equal 0, status
@@ -39,7 +39,7 @@ class RunTest < Minitest::Test
     out, = sigtap("shop", "run", "--sample", "all", "--", RbConfig.ruby, "visit.rb")
 
     assert_includes out, "Shop::Pricing.discount: argument code expected ::String, given nil (3 calls)"
-    assert_includes out, "13 of 13 calls checked"
+    assert_includes out, "13 calls, each checked"
   end
 
   def test_a_method_is_let_go_after_quiet_calls_and_still_works
@@ -49,7 +49,7 @@ class RunTest < Minitest::Test
     # `add` and `discount` are let go after two calls that repeat a shape.
     # What sampling costs: the cake's Float price comes after that and is not seen.
     refute_includes out, "Shop::Cart#add"
-    assert_includes out, "7 of 11 calls checked, 2 methods let go (later calls of them were not seen)"
+    assert_includes out, "11 calls in 7 shapes, 2 methods let go (later calls of them were not seen)"
     assert_equal 0, status
   end
 
@@ -92,7 +92,7 @@ class RunTest < Minitest::Test
     out, _, status = sigtap("shop", "run", "--fail", "--", RbConfig.ruby, "-e", "exit 7")
 
     assert_equal 7, status
-    assert_equal "0 findings: 0 methods of 0 classes watched in 0 processes, 0 of 0 calls checked\n", out
+    assert_equal "0 findings: 0 methods of 0 classes watched in 0 processes, 0 calls\n", out
   end
 
   def test_a_skipped_method_and_a_skipped_class_are_left_alone
@@ -142,7 +142,7 @@ class RunTest < Minitest::Test
         at lib/label.rb:9, called from lib/label.rb:13
       Plain.twice: return expected ::String, given Integer (1 call)
         at lib/label.rb:9, called from lib/label.rb:13
-      2 findings: 2 methods of 2 classes watched in 1 process, 2 of 2 calls checked
+      2 findings: 2 methods of 2 classes watched in 1 process, 2 calls, each checked
     TEXT
   end
 
@@ -169,7 +169,7 @@ class RunTest < Minitest::Test
       not watched: 2 methods have a parameter with no name
       not watched: 1 class with signatures was not loaded
       not watched: 1 class has no class body in the checked code (a class of a library or of Ruby that the signatures describe)
-      5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
+      5 findings: 21 methods of 3 classes watched in 1 process, 18 calls, each checked
     TEXT
   end
 
@@ -185,7 +185,7 @@ class RunTest < Minitest::Test
         at lib/chain.rb:6, called from ship.rb:7, ship.rb:8
       Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 calls)
         at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
-      3 findings: 3 methods of 1 class watched in 1 process, 3 of 5 calls checked
+      3 findings: 3 methods of 1 class watched in 1 process, 5 calls in 3 shapes
     TEXT
   end
 
@@ -207,7 +207,7 @@ class RunTest < Minitest::Test
       narrow: Depot.find: argument note is ::String?, no call gave ::String (4 calls) at lib/depot.rb:5
       narrow: Depot.find: return is ::String?, no call returned nil (4 calls) at lib/depot.rb:5
       narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more did not return) at lib/depot.rb:19
-      0 findings: 5 methods of 1 class watched in 1 process, 10 of 14 calls checked
+      0 findings: 5 methods of 1 class watched in 1 process, 14 calls in 10 shapes
     TEXT
     assert_equal 0, status
   end
@@ -220,7 +220,7 @@ class RunTest < Minitest::Test
     assert_equal <<~TEXT, out
       untyped: Depot.store: argument note, calls gave String, nil (4 calls) at lib/depot.rb:25
       untyped: Depot.store: return, calls returned Integer, String (3 calls) at lib/depot.rb:25
-      0 findings: 5 methods of 1 class watched in 1 process, 10 of 14 calls checked
+      0 findings: 5 methods of 1 class watched in 1 process, 14 calls in 10 shapes
     TEXT
     assert_equal 0, status
   end

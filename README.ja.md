@@ -31,14 +31,15 @@ Shop::Pricing.discount: argument code expected ::String, given nil (3 calls)
   at lib/shop/pricing.rb:5, called from visit.rb:14
 Shop::Pricing.label: return expected ::String, given nil (1 call)
   at lib/shop/pricing.rb:9, called from visit.rb:16
-4 findings: 7 methods of 2 classes watched in 1 process, 9 of 13 calls checked
+4 findings: 7 methods of 2 classes watched in 1 process, 13 calls in 9 shapes
 ```
 
 コマンドはいつもどおりに動き、その終了ステータスが `sigtap run` の終了ステータスになります。
 レポートはコマンドの出力のあとに出ます。
 ずれ 1 つごとに、コードが違うのか、シグネチャが違うのかを読む人が決めます。
 行の終わりの数は、そのずれを起こした呼び出しの回数です。
-最後の行は、全部を検査した呼び出しの数を出します。残りは同じ形のくり返しです。
+最後の行は、sigtap が見た呼び出しの数と、その形の数を出します。
+形がそのメソッドで初めての呼び出しは全部を検査し、ほかの呼び出しは同じ形のくり返しです。
 
 ずれの下の行は、どこを見ればよいかを示します。
 メソッドが定義されている場所と、それを呼んだ行(3 つまで)です。
@@ -85,6 +86,8 @@ narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more d
 だから 1 行は証拠で、どうするかは読む人が決めます。
 シグネチャを狭めるのか、書かれていないテストがあるのか、です。
 これはずれではないので、`--fail` は数えません。
+わざと広くした union にも行が出ます。
+テストが出力を受け取れるように `IO | StringIO` とした引数は、どのテストも `IO` を渡さないあいだ、行が出ます。
 
 sigtap が見るのは、オーバーロードが 1 つのシグネチャを持つメソッドの引数と戻り値で、型が省略可能(`T?`)か union の場所です。
 ある型を「使われなかった」と数えるのは、その実行のどのプロセスも使わなかったときだけです。
@@ -131,7 +134,7 @@ not watched: 4 methods run in C (attr_reader and its like, members of a Data or 
 not watched: 2 methods have a parameter with no name
 not watched: 1 class with signatures was not loaded
 not watched: 1 class has no class body in the checked code (a class of a library or of Ruby that the signatures describe)
-5 findings: 21 methods of 3 classes watched in 1 process, 18 of 18 calls checked
+5 findings: 21 methods of 3 classes watched in 1 process, 18 calls, each checked
 ```
 
 最後の行は、プロジェクトが自分のものでないコードに書いたシグネチャの話です。
