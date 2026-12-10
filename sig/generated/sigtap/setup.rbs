@@ -26,7 +26,7 @@ module Sigtap
     def self.from_gemspec?: () -> bool
 
     # The class whose end started the watching has already ended, so it is
-    # wrapped here; RBS::Test's own trace sees the classes after it.
+    # watched here; the trace the tap starts sees the classes after it.
     # : (Module klass, String path) -> void
     def self.start: (Module klass, String path) -> void
 

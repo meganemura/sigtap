@@ -25,7 +25,7 @@ class RunTest < Minitest::Test
       Shop::Cart#total: return expected ::Integer, given Float (1 check)
       Shop::Pricing.discount: argument expected ::String, given nil (1 check)
       Shop::Pricing.label: return expected ::String, given nil (1 check)
-      4 findings: 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
+      4 findings: 7 methods of 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
     TEXT
     assert_equal "", err
     assert_equal 0, status
@@ -59,7 +59,7 @@ class RunTest < Minitest::Test
     out, _, status = sigtap("shop", "run", "--fail", "--", RbConfig.ruby, "-e", "exit 7")
 
     assert_equal 7, status
-    assert_equal "0 findings: 0 classes watched in 0 processes, 0 of 0 calls checked, 0 methods released\n", out
+    assert_equal "0 findings: 0 methods of 0 classes watched in 0 processes, 0 of 0 calls checked, 0 methods released\n", out
   end
 
   def test_a_skipped_method_and_a_skipped_class_are_left_alone
@@ -79,7 +79,7 @@ class RunTest < Minitest::Test
       entries.first
     )
     assert_equal(
-      { "summary" => { "findings" => 4, "processes" => 1, "classes" => 3, "calls" => 13, "checks" => 9 } },
+      { "summary" => { "findings" => 4, "processes" => 1, "classes" => 3, "methods" => 7, "calls" => 13, "checks" => 9 } },
       entries.last
     )
   end
@@ -98,7 +98,7 @@ class RunTest < Minitest::Test
     end
   end
 
-  def test_a_class_rbs_test_cannot_wrap_is_named_and_the_rest_is_watched
+  def test_a_module_with_a_name_method_of_its_own_is_watched
     out, = sigtap("named", "run", "--", RbConfig.ruby, "lib/label.rb")
 
     assert_equal <<~TEXT, out
@@ -106,8 +106,23 @@ class RunTest < Minitest::Test
       4
       Plain.twice: argument expected ::String, given Integer (1 check)
       Plain.twice: return expected ::String, given Integer (1 check)
-      not watched: Label: RuntimeError: Label defines its own `name`, which RBS::Test calls
-      2 findings: 1 classes watched in 1 process, 1 of 1 calls checked, 0 methods released
+      2 findings: 2 methods of 2 classes watched in 1 process, 2 of 2 calls checked, 0 methods released
+    TEXT
+  end
+
+  # The fixture reads its caller, throws, raises, yields, and calls methods
+  # that share a body. Its output is the same watched and not.
+  def test_watching_changes_nothing_the_code_can_see_and_reports_only_real_breaks
+    plain, = Open3.capture2(RbConfig.ruby, "lib/edges.rb", chdir: File.expand_path("fixtures/edges", __dir__))
+    out, = sigtap("edges", "run", "--sample", "all", "--", RbConfig.ruby, "lib/edges.rb")
+
+    # Ruby 3.3 names the caller `main`, later ones `Object#main`.
+    assert_match(/\A(Object#)?main\nthrown\nrefused\n/, plain)
+    assert_equal <<~TEXT, out.delete_prefix(plain)
+      Edges.greet: argument expected ::String, given Symbol (1 check)
+      Edges.greet: argument expected bool, given nil (1 check)
+      Edges::Box#large: argument expected ::Integer, given Symbol (1 check)
+      3 findings: 16 methods of 2 classes watched in 1 process, 13 of 13 calls checked, 0 methods released
     TEXT
   end
 

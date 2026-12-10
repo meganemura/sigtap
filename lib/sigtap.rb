@@ -10,6 +10,7 @@ end
 
 require_relative "sigtap/version"
 require_relative "sigtap/steepfile"
+require_relative "sigtap/defaults"
 require_relative "sigtap/config"
 require_relative "sigtap/shape"
 require_relative "sigtap/finding"

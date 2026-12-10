@@ -5,12 +5,12 @@ Context for agents that work in this repository.
 ## What this is
 
 sigtap checks real calls against a project's RBS signatures while the code runs to its end.
-It drives RBS::Test, records each break and never raises, reports each break once, and samples: it checks a call only when its shape is new for the method and takes the wrapper off a method that has gone quiet.
+It sets a TracePoint on each method that has a signature, checks what the trace saw with RBS::Test's type checker, records each break and never raises, reports each break once, and samples: it checks a call only when its shape is new for the method and takes the trace off a method that has gone quiet.
 
 ## Layout
 
 - `lib/sigtap/setup.rb` is loaded with `-r` into every Ruby process of a watched command. It requires nothing until the first class body of the project ends, because the process may not have reached `Bundler.setup` yet.
-- `lib/sigtap/rbs_test.rb` is the one file that touches RBS::Test, whose tester and hook are not a public API. `sig-deps/rbs_test.rbs` types the parts it calls.
+- `lib/sigtap/tap.rb` sets the traces and is the one file that touches RBS::Test, whose type checker and call record are not a public API. `defaults.rb` reads which optional parameters have a default that is never nil.
 - `lib/sigtap/sampling.rb` decides which calls are checked. `shape.rb` turns a value into the classes a report and a sample speak of.
 - `lib/sigtap/ledger.rb` is what one process saw, written as one file when the process ends. `report.rb` is the union of the files of a run.
 - `lib/sigtap/config.rb` and `steepfile.rb` say what is watched. `cli.rb` is the `sigtap` command.
@@ -25,7 +25,8 @@ Do not reference private tools, private repositories, or internal working docume
 ## Rules
 
 - The one runtime dependency is `rbs`, at one major version. Development dependencies are pinned exactly. Add a dependency only with the owner's approval.
-- sigtap never raises into the watched code and never changes what a call returns. What it cannot watch becomes a `not watched:` line.
+- sigtap never raises into the watched code, never changes what a call returns, and adds no frame to the stack. `test/fixtures/edges` holds the cases; its output is the same watched and not. What sigtap cannot watch becomes a `not watched:` line or a count.
+- A finding that is not a real break is worse than a miss. Where a trace cannot tell (a nil that may be a default, a nil after a raise), sigtap does not report.
 - A report holds shapes (class names), never values.
 - `lib/sigtap/setup.rb` requires nothing at load, not even a default gem.
 - `lib/` carries rbs-inline type comments. A change to `lib/` keeps `bundle exec steep check` clean and regenerates `sig/generated/` in the same commit.
@@ -39,5 +40,5 @@ Do not reference private tools, private repositories, or internal working docume
 
 - `bundle exec bin/test` runs every test. `bundle exec bin/test test/parts_test.rb` runs one file.
 - `bundle exec rbs-inline --output=sig/generated lib` writes `sig/generated/`.
-- `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`.
+- `bundle exec steep check` checks `lib/` against `sig/`.
 - `cd test/fixtures/shop && bundle exec ../../../exe/sigtap run -- ruby visit.rb` runs the command on the example.

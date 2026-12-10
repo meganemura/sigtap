@@ -1,0 +1,32 @@
+# Generated from lib/sigtap/defaults.rb with RBS::Inline
+
+module Sigtap
+  # Says which optional parameters of a method can take nil from their own
+  # default. A trace sees a parameter's value after the defaults are in. When
+  # the default is written as a value that is never nil (`thawed: false`), a
+  # nil there came from the caller.
+  class Defaults
+    # Values that are never nil, as they are written.
+    NEVER_NIL: Array[Class]
+
+    # : () -> void
+    def initialize: () -> void
+
+    # The optional parameters of `body` whose default is written as a value
+    # that is never nil. A method not written with `def`, or a file that does
+    # not read, has none: every nil may then be a default.
+    # : (UnboundMethod body) -> Array[Symbol]
+    def never_nil: (UnboundMethod body) -> Array[Symbol]
+
+    private
+
+    # : (String path) -> Hash[[Integer, Symbol], Array[Symbol]]
+    def read: (String path) -> Hash[[ Integer, Symbol ], Array[Symbol]]
+
+    # : (Prism::Node node, Hash[[Integer, Symbol], Array[Symbol]] found) -> void
+    def collect: (Prism::Node node, Hash[[ Integer, Symbol ], Array[Symbol]] found) -> void
+
+    # : (Prism::Node value) -> bool
+    def never_nil?: (Prism::Node value) -> bool
+  end
+end

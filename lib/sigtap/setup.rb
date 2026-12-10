@@ -26,15 +26,15 @@ module Sigtap
     def self.from_gemspec? = caller_locations.any? { _1.path&.end_with?(".gemspec") }
 
     # The class whose end started the watching has already ended, so it is
-    # wrapped here; RBS::Test's own trace sees the classes after it.
+    # watched here; the trace the tap starts sees the classes after it.
     #: (Module klass, String path) -> void
     def self.start(klass, path)
       @waiting.disable
       require_relative "../sigtap"
-      require_relative "rbs_test"
+      require_relative "tap"
       config = Config.from_env
       @ledger = ledger = Ledger.new(config.dir)
-      RbsTest.start(config, ledger).class_ended(klass, path)
+      Tap.start(config, ledger).class_ended(klass, path)
     rescue LoadError, StandardError => e
       warn "sigtap: not watching: #{e.class}: #{e.message}"
     end

@@ -1,6 +1,6 @@
 # Checks lib/ against sig/, which rbs-inline writes from the comments in lib/.
 target :lib do
-  signature "sig", "sig-deps"
+  signature "sig"
   check "lib"
   library "pathname", "json", "optparse", "fileutils", "tmpdir", "securerandom", "prism", "rbs", "logger"
 

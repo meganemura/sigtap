@@ -1,0 +1,17 @@
+module Edges
+  def self?.who_called: () -> String
+  def self?.leave: () -> bot
+  def self?.fail_with: (String message) -> bot
+  def self?.each_twice: (Array[Integer] list) { (Integer) -> void } -> Array[Integer]
+  def self?.greet: (String name, ?String greeting, ?loud: bool) -> String
+  def self?.total: (*Integer numbers, **Integer options) -> Integer
+
+  class Box
+    attr_reader content: Integer
+    def initialize: (String content) -> void
+    def open: () -> String
+    alias unpack open
+    def small: (?Integer count) -> String
+    def large: (?Integer count) -> String
+  end
+end

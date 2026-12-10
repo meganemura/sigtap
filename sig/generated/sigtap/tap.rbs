@@ -1,0 +1,107 @@
+# Generated from lib/sigtap/tap.rb with RBS::Inline
+
+module Sigtap
+  # Watches the methods of the project with one TracePoint per method and
+  # checks what it sees with RBS::Test's type checker. This is the one file
+  # that touches RBS::Test, whose checker and call record are not a public API.
+  #
+  # RBS::Test's own hook wraps a method in a method of the same name, which
+  # puts a frame on the stack that code reading its caller can see. A
+  # TracePoint on the method adds no frame, and a method that is let go costs
+  # nothing again. The price: a block's arguments and result are not seen,
+  # and a method Ruby does not run as Ruby code (`attr_reader`) cannot be
+  # watched.
+  class Tap
+    NAME_OF: UnboundMethod
+
+    # How many elements of a collection the checker looks at, RBS::Test's own default.
+    COLLECTION_SAMPLE: ::Integer
+
+    # Kinds of parameter whose value is an argument of the call.
+    ARGUMENTS: Array[Symbol]
+
+    FIRM: Hash[Symbol, Symbol]
+
+    # The fiber's calls that have not returned yet, and its raises and throws so far.
+    CALLS: ::Symbol
+
+    EXITS: ::Symbol
+
+    BUSY: ::Symbol
+
+    KINDS: Hash[Class, String]
+
+    # A watched method: what a finding calls it, its parameters, and its checker.
+    class Subject < Data
+      attr_reader label(): String
+
+      attr_reader parameters(): Array[[ Symbol, Symbol ]]
+
+      attr_reader method(): untyped
+
+      attr_reader checker(): untyped
+
+      def self.new: (String label, Array[[ Symbol, Symbol ]] parameters, untyped method, untyped checker) -> instance
+                  | (label: String, parameters: Array[[ Symbol, Symbol ]], method: untyped, checker: untyped) -> instance
+
+      def self.members: () -> [ :label, :parameters, :method, :checker ]
+
+      def members: () -> [ :label, :parameters, :method, :checker ]
+    end
+
+    # A method that leaves by `throw` returns nil to the trace, as a method
+    # that returns nil does. Ruby tells a trace of a raise and not of a throw.
+    module ThrowSeen
+      # : (*untyped) -> bot
+      def throw: (*untyped) -> bot
+    end
+
+    # : () -> void
+    def self.left_early: () -> void
+
+    # : (Config config, Ledger ledger) -> Tap
+    def self.start: (Config config, Ledger ledger) -> Tap
+
+    # : (Config config, Ledger ledger) -> void
+    def initialize: (Config config, Ledger ledger) -> void
+
+    # A class is watched when its body ends: its methods exist by then.
+    # : () -> void
+    def watch_new_classes: () -> void
+
+    # : (Module klass, String? path) -> void
+    def class_ended: (Module klass, String? path) -> void
+
+    private
+
+    # : () -> RBS::DefinitionBuilder?
+    def load_signatures: () -> RBS::DefinitionBuilder?
+
+    # : (RBS::DefinitionBuilder builder, Module owner, String prefix, untyped definition, RBS::TypeName type_name) -> void
+    def watch: (RBS::DefinitionBuilder builder, Module owner, String prefix, untyped definition, RBS::TypeName type_name) -> void
+
+    # : (untyped key, UnboundMethod body, Subject subject) -> void
+    def trace: (untyped key, UnboundMethod body, Subject subject) -> void
+
+    # : (untyped key, Subject subject, Array[untyped] values, untyped result, bool left_early) -> void
+    def returned: (untyped key, Subject subject, Array[untyped] values, untyped result, bool left_early) -> void
+
+    # : (Subject subject, Array[untyped] values, untyped result, bool early) -> void
+    def check: (Subject subject, Array[untyped] values, untyped result, bool early) -> void
+
+    # : (Subject subject, Array[untyped] arguments, untyped result, bool early, bool block_given) -> Array[untyped]
+    def errors_of: (Subject subject, Array[untyped] arguments, untyped result, bool early, bool block_given) -> Array[untyped]
+
+    # The argument lists the call may have had. A trace sees each parameter's
+    # value after the defaults are in, so it cannot tell an optional argument
+    # of nil from one the caller left out. The second reading leaves those out.
+    # : (Array[[Symbol, Symbol]] parameters, Array[untyped] values) -> Array[Array[untyped]]
+    def readings: (Array[[ Symbol, Symbol ]] parameters, Array[untyped] values) -> Array[Array[untyped]]
+
+    # : (Array[[Symbol, Symbol]] parameters, Array[untyped] values, drop_nil: bool) -> Array[untyped]
+    def arguments: (Array[[ Symbol, Symbol ]] parameters, Array[untyped] values, drop_nil: bool) -> Array[untyped]
+
+    # : (String method, untyped error) -> Finding
+    def finding: (String method, untyped error) -> Finding
+  end
+end

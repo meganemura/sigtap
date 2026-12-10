@@ -19,10 +19,10 @@ module Sigtap
       when nil then "nil"
       when true, false then "bool"
       when Array
-        depth.zero? ? "Array" : "Array[#{union(value.first(PEEK), depth - 1)}]"
+        depth.zero? || value.empty? ? "Array" : "Array[#{union(value.first(PEEK), depth - 1)}]"
       when Hash
         pairs = value.first(PEEK)
-        depth.zero? ? "Hash" : "Hash[#{union(pairs.map(&:first), depth - 1)}, #{union(pairs.map(&:last), depth - 1)}]"
+        depth.zero? || pairs.empty? ? "Hash" : "Hash[#{union(pairs.map(&:first), depth - 1)}, #{union(pairs.map(&:last), depth - 1)}]"
       else class_name(value)
       end
     end

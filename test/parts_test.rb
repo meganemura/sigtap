@@ -15,6 +15,28 @@ class PartsTest < Minitest::Test
     assert_equal "(anonymous class)", Sigtap::Shape.of(Class.new.new)
   end
 
+  def test_an_empty_collection_names_no_element
+    assert_equal "Array", Sigtap::Shape.of([])
+    assert_equal "Hash", Sigtap::Shape.of({})
+  end
+
+  def test_defaults_written_as_a_value_are_never_nil
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "m.rb")
+      File.write(path, <<~RUBY)
+        class M
+          def call(a, b = nil, c = 1, d = other, e: false, f: nil, g: [])
+          end
+        end
+      RUBY
+      load path
+
+      assert_equal %i[c e g], Sigtap::Defaults.new.never_nil(M.instance_method(:call))
+    ensure
+      Object.send(:remove_const, :M) if Object.const_defined?(:M)
+    end
+  end
+
   def test_a_list_that_holds_itself_has_a_shape
     list = []
     list << list

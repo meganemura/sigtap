@@ -83,7 +83,7 @@ module Sigtap
     #: () -> String
     def summary
       "#{rows.size} #{rows.size == 1 ? "finding" : "findings"}: " \
-        "#{counts["classes"]} classes watched in #{processes} #{processes == 1 ? "process" : "processes"}, " \
+        "#{counts["methods"]} methods of #{counts["classes"]} classes watched in #{processes} #{processes == 1 ? "process" : "processes"}, " \
         "#{counts["checks"]} of #{counts["calls"]} calls checked, #{counts["released"]} methods released"
     end
   end

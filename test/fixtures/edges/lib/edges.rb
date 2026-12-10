@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+# Calls that a watcher can get wrong. Each line of output must be the same
+# with and without sigtap, and only the calls marked "breaks" break a signature.
+module Edges
+  module_function
+
+  def who_called = caller_locations(1, 1).first.label
+
+  def leave = throw(:left, "thrown")
+
+  def fail_with(message) = raise(ArgumentError, message)
+
+  def each_twice(list, &block) = list.each(&block).each(&block)
+
+  def greet(name, greeting = nil, loud: false) = "#{greeting || "hello"} #{name}#{"!" if loud}"
+
+  def total(*numbers, **options) = numbers.sum + options.size
+end
+
+class Edges::Box
+  attr_reader :content
+
+  def initialize(content)
+    @content = content
+  end
+
+  def open = content
+  alias_method :unpack, :open
+
+  %i[small large].each { |size| define_method(size) { |count = 1| "#{count} #{size}" } }
+end
+
+def main = Edges.who_called
+puts main
+puts catch(:left) { Edges.leave }
+begin
+  Edges.fail_with("refused")
+rescue ArgumentError => e
+  puts e.message
+end
+Edges.each_twice([1]) { puts _1 }
+puts Edges.greet("ann")
+puts Edges.greet("bob", loud: nil) # breaks: nil where the default is false
+puts Edges.greet(:cy, "hi")        # breaks: Symbol
+puts Edges.total(1, 2, a: 1)
+box = Edges::Box.new("tea")
+puts box.open, box.unpack, box.content
+puts box.small, box.large(:two)    # breaks: Symbol

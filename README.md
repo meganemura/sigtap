@@ -2,11 +2,12 @@
 
 Check real calls against your RBS signatures while the code runs to its end.
 
-sigtap drives [RBS::Test](https://github.com/ruby/rbs/blob/master/docs/sigs.md), the runtime checker that comes with rbs, and changes three things:
+rbs comes with a runtime checker, [RBS::Test](https://github.com/ruby/rbs/blob/master/docs/sigs.md). sigtap uses its type checker and replaces the rest:
 
 - **It never stops the code.** RBS::Test raises at the first call that breaks a signature. sigtap records the break and lets the call return, so one run shows every break.
+- **It adds nothing the code can see.** RBS::Test wraps each method in a method of the same name, which puts a frame on the stack. sigtap sets a TracePoint on the method instead. Code that reads its caller sees what it always sees.
 - **It reports each break once.** Calls that break the same expectation of the same method are one line, with the shapes that broke it and never a value.
-- **It samples.** A check costs far more than the call it checks. sigtap checks a call only when its shape (the classes of its arguments and of what it returned) is new for the method, and takes its wrapper off a method that has gone quiet.
+- **It samples.** A check costs far more than the call it checks. sigtap checks a call only when its shape (the classes of its arguments and of what it returned) is new for the method, and takes its trace off a method that has gone quiet.
 
 It reads the signature folders, the checked folders, and the libraries from the project's `Steepfile`, so there is nothing to configure in a project that already runs Steep.
 
@@ -24,7 +25,7 @@ Shop::Cart#add: argument expected ::Integer, given Float (1 check)
 Shop::Cart#total: return expected ::Integer, given Float (1 check)
 Shop::Pricing.discount: argument expected ::String, given nil (1 check)
 Shop::Pricing.label: return expected ::String, given nil (1 check)
-4 findings: 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
+4 findings: 7 methods of 3 classes watched in 1 process, 9 of 13 calls checked, 0 methods released
 ```
 
 The command runs as it always does, and its exit status is the status of `sigtap run`. The report follows its output. Each line is a question for the reader: is the code wrong, or the signature?
@@ -43,30 +44,33 @@ sigtap watches every Ruby process the command starts, and adds up what each one 
 
 ## What is watched
 
-A class is watched when its body is in a folder the `Steepfile` checks (`check "lib"`) and a signature folder (`signature "sig"`) declares it. Without a `Steepfile`, that is `lib` and `sig`.
+A method is watched when its class body is in a folder the `Steepfile` checks (`check "lib"`), a signature folder (`signature "sig"`) declares it, and it is written in Ruby. Without a `Steepfile`, the folders are `lib` and `sig`. A method marked `%a{rbs:test:skip}` in its signature is left alone.
 
-A `not watched:` line names what sigtap could not look at, and why. The code runs on either way.
-
-- Signatures that do not load. Nothing is watched.
-- A class that defines its own `name` method. RBS::Test asks a class for its name.
+A `not watched:` line names what sigtap could not look at, and why. The code runs on either way. Signatures that do not load are one such line, and then nothing is watched.
 
 ## Limits
 
-- **A wrapper is one more frame on the stack.** RBS::Test wraps a method in a method of the same name. Code that reads its caller (`caller_locations(1, 1)`) sees the wrapper. Leave such a method alone with `--skip`, or mark it `%a{rbs:test:skip}` in the signature.
-- **Sampling can miss a break.** A method that is let go is not seen again in that process. `--sample all` sees every call, at RBS::Test's full cost.
+- **A method Ruby does not run as Ruby code is not watched.** `attr_reader`, `attr_writer`, and the members of a `Data` or a `Struct` are such methods. So is a method whose parameters have no name (`*`, `**`, `...`, a destructured parameter).
+- **A block is not seen.** sigtap checks the arguments and the return value of a call, and not what the method yields or what the block returns.
+- **A nil in an optional parameter may be the default.** A trace sees a parameter after its default is in. When the default is written as a value that is never nil (`loud: false`), a nil there is the caller's and is checked. Otherwise (`greeting = nil`, `limit = default_limit`) a nil is taken as "not given".
+- **A nil return after a raise is not checked.** A method that leaves by `raise` or `throw` returns nil to a trace. When a raise or a throw happened while the method ran and it returned nil, sigtap checks its arguments only.
+- **Sampling can miss a break.** A method that is let go is not seen again in that process. `--sample all` sees every call.
 - **A process that ends with `exit!`, or is killed, writes nothing.**
-- sigtap follows RBS::Test's tester and hook, which are not a public API, so it allows one major version of rbs.
+- sigtap calls RBS::Test's type checker, which is not a public API, so it allows one major version of rbs.
 
 ## What it costs
 
-One run of each test suite, Ruby 3.4, rbs 4.2.0, on a shared machine. Times move by tens of percent between runs.
+One run of each test suite on a shared machine, rbs 4.2.0, Ruby 3.4 (bulldogger: Ruby 4.0). Times move by tens of percent between runs.
 
-| Suite | Plain | RBS::Test | sigtap | Findings: RBS::Test, sigtap |
+| Suite | Plain | With sigtap | Findings | RBS::Test, same suite |
 | --- | --- | --- | --- | --- |
-| branchout (377 tests, 62 watched processes) | 36 s | 403 s | 97 s | 32, 29 |
-| bulldogger (196 tests, Ruby 4.0) | 5 s | 325 s | 38 s | 13, 9 |
+| branchout (377 tests, 62 watched processes) | 20 s | 50 s | 25 | 11 times the plain run, 32 findings |
+| bulldogger (196 tests, reads stacks and locals) | 3 s | 7 s | 15 | 60 times the plain run, 13 findings, 5 tests newly fail |
+| nukadoko, Ruby engine (290 tests, 19 watched processes) | 41 s | 82 s | 15 | 4 times the plain run, 17 findings, 6 tests newly fail |
 
-The RBS::Test column is a collector that records and does not raise, with RBS::Test's own hooks and no sampling. Each watched process still pays to load the signatures, about 0.8 s here.
+No test fails under sigtap that passes without it. The RBS::Test column is RBS::Test's own hooks with a collector that records and does not raise, and no sampling, measured in separate runs against a plain run of their own. What sigtap misses there: the methods Ruby runs in C, and breaks that sampling let go.
+
+Most of what remains is the start of each watched process: it loads the signatures once, about 0.5 s for the small example in `test/fixtures/shop`.
 
 ## License
 
