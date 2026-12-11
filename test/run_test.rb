@@ -196,6 +196,19 @@ class RunTest < Minitest::Test
     assert_equal 0, status
   end
 
+  # The command line refuses a wrong sample, so the process gets one from the environment here.
+  def test_a_process_that_could_not_start_watching_is_in_the_report
+    out, err, status = sigtap("shop", "run", "--fail", "--", RbConfig.ruby, "visit.rb", env: { "SIGTAP_SAMPLE" => "half" })
+
+    assert_equal <<~TEXT, out
+      visited
+      not watched: 1 process: ArgumentError: SIGTAP_SAMPLE is `all`, `shapes`, or `shapes:N`, not `half`
+      0 findings: 0 methods of 0 classes watched in 0 processes, 0 calls
+    TEXT
+    assert_includes err, "sigtap: not watching: ArgumentError"
+    assert_equal 1, status
+  end
+
   def test_narrow_lists_the_types_a_signature_allows_and_no_call_used
     out, _, status = sigtap("depot", "run", "--narrow", "--", RbConfig.ruby, "lib/depot.rb")
 

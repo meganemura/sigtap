@@ -32,6 +32,15 @@ module Sigtap
     # : (Module klass, String path) -> void
     def self.start: (Module klass, String path) -> void
 
+    # A process that could not start watching says so in a file of its own.
+    # Without it the report counts only the processes that did start, and a
+    # run whose test process saw nothing reads as a run with no finding.
+    # What failed may be the loading itself (a gem the process activated at
+    # a version rbs cannot use), so nothing is required here either and the
+    # row is written by hand.
+    # : (Exception error) -> void
+    def self.blind: (Exception error) -> void
+
     # : () -> void
     def self.finish: () -> void
   end

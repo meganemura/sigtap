@@ -74,6 +74,7 @@ module Sigtap
       declared = [] #: Array[String]
       reached = [] #: Array[String]
       elsewhere = [] #: Array[String]
+      blind = Hash.new(0) #: Hash[String, Integer]
       files = dirs.flat_map { Dir[File.join(_1, "*.jsonl")] }
       files.each do |file|
         File.foreach(file) do |line|
@@ -107,16 +108,20 @@ module Sigtap
             elsewhere |= k["elsewhere"] || []
           elsif (c = entry["counts"])
             c.each { |name, n| counts[name] += n }
+          elsif (b = entry["blind"])
+            blind[b] += 1
           end
         end
       end
       # A class one process never loaded is still another library's class when any process had it.
       (declared - reached).each { unwatched[_1] = elsewhere.include?(_1) ? "elsewhere" : "unloaded" }
+      # A process that could not start watching is named by how many there were of it.
+      sightless = blind.sort.map { |message, count| ["#{count} #{count == 1 ? "process" : "processes"}", message] } #: Array[[String, String]]
       new(
         rows: rows.map { |(method, kind, name, expected), row|
           Row.new(method:, kind:, name:, expected:, given: row["given"].sort, count: row["count"], at: row["at"], from: row["from"], entered: row["entered"])
         }.sort_by { [_1.method, _1.kind, _1.name.to_s, _1.expected] },
-        troubles: troubles.keys.sort,
+        troubles: troubles.keys.sort + sightless,
         narrows: narrows.reject { |_, narrow| narrow["unseen"].empty? }
           .map { |(method, where, declared_type), narrow|
             Narrow.new(method:, where:, declared: declared_type, unseen: narrow["unseen"], calls: narrow["calls"], left: narrow["left"], at: narrow["at"])
@@ -129,7 +134,7 @@ module Sigtap
         unwatched: unwatched.reject { |label, _| watched.key?(label) }.sort.to_h,
         released: released.sort,
         counts: counts,
-        processes: files.size
+        processes: files.size - blind.values.sum
       )
     end
 

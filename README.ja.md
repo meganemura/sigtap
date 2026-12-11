@@ -141,6 +141,17 @@ not watched: 1 class has no class body in the checked code (a class of a library
 `sig-deps` に置いた、ライブラリのクラスのスタブがそうです。
 sigtap は、そういうシグネチャをライブラリと照らし合わせません。
 
+見始めることができなかったプロセスにも、止めたエラーと一緒に行が出ます。
+
+```
+not watched: 1 process: Gem::ConflictError: Unable to activate rbs-4.2.0, because prism-1.5.3 conflicts with prism (>= 1.6.0)
+```
+
+sigtap は、見るプロセスの中で rbs を読み込みます。だから、そのプロセスが rbs を読み込めなければなりません。
+この行のプロセスは、`bundle exec` なしで始めたテストでした。sigtap がバンドルの rbs を求める前に、Ruby に付いてくる prism を読み込んでいました。
+最後の行は、こういうプロセスを数えません。
+`--fail` は、この行があると失敗にします。何も見なかった実行は、何も確かめていないからです。
+
 `--methods` は、その 1 つ 1 つと、見たメソッドの 1 つ 1 つを名前で出します。
 
 ```

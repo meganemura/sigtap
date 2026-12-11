@@ -106,6 +106,14 @@ not watched: 1 class has no class body in the checked code (a class of a library
 
 The last of these lines is about signatures the project wrote for code that is not its own, such as a stub of a library's class in `sig-deps`. sigtap does not check those against the library.
 
+A process that could not start watching has a line too, with the error that stopped it:
+
+```
+not watched: 1 process: Gem::ConflictError: Unable to activate rbs-4.2.0, because prism-1.5.3 conflicts with prism (>= 1.6.0)
+```
+
+sigtap loads rbs inside the watched process, so the process must be able to load it. The process of this line was a test started without `bundle exec`: it had loaded the prism that comes with Ruby before sigtap asked for the rbs of the bundle. The last line does not count such a process, and `--fail` takes the line for a reason to fail: a run that saw nothing has shown nothing.
+
 `--methods` names each of them, and each method that was watched:
 
 ```

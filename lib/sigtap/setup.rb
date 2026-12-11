@@ -39,6 +39,25 @@ module Sigtap
       tap.class_ended(klass, path)
     rescue LoadError, StandardError => e
       warn "sigtap: not watching: #{e.class}: #{e.message}"
+      @ledger = @tap = nil
+      blind(e)
+    end
+
+    # A process that could not start watching says so in a file of its own.
+    # Without it the report counts only the processes that did start, and a
+    # run whose test process saw nothing reads as a run with no finding.
+    # What failed may be the loading itself (a gem the process activated at
+    # a version rbs cannot use), so nothing is required here either and the
+    # row is written by hand.
+    #: (Exception error) -> void
+    def self.blind(error)
+      dir = File.expand_path(ENV["SIGTAP_DIR"] || ".sigtap", ROOT)
+      Dir.mkdir(dir) unless File.directory?(dir)
+      message = "#{error.class}: #{error.message.to_s.lines.first.to_s.strip}"[0, 300].to_s.scrub
+      text = message.gsub(/["\\]/) { "\\#{_1}" }.gsub(/[\u0000-\u001f]/) { format("\\u%04x", _1.ord) }
+      File.write(File.join(dir, "#{Process.pid}-blind.jsonl"), %({"blind":"#{text}"}\n))
+    rescue SystemCallError
+      nil
     end
 
     #: () -> void
