@@ -151,24 +151,24 @@ A `not watched:` line with a name and an error is something that went wrong whil
 
 ## What it costs
 
-One run of each test suite on a shared machine with `--sample shapes:100`, rbs 4.2.0, Ruby 3.4 (bulldogger: Ruby 4.0). Times move by tens of percent between runs.
+One run of each test suite on a shared machine with the default `--sample shapes:10000`, rbs 4.2.0, Ruby 3.4 (bulldogger: Ruby 4.0). Times move by tens of percent between runs.
 
-| Suite | Plain | With sigtap | Findings | RBS::Test, same suite |
+| Suite | Plain | With sigtap | Calls seen | RBS::Test, same suite |
 | --- | --- | --- | --- | --- |
-| branchout (377 tests, 62 watched processes) | 20 s | 50 s | 25 | 11 times the plain run, 32 findings |
-| bulldogger (196 tests, reads stacks and locals) | 3 s | 7 s | 15 | 60 times the plain run, 13 findings, 5 tests newly fail |
-| nukadoko, Ruby engine (290 tests, 19 watched processes) | 41 s | 82 s | 15 | 4 times the plain run, 17 findings, 6 tests newly fail |
+| branchout (377 tests, 62 watched processes) | 19 s | 40 s | 841,000 in 25,000 shapes | 11 times the plain run |
+| bulldogger (196 tests, reads stacks and locals) | 3 s | 4 s | 31,000 in 600 shapes | 60 times the plain run, 5 tests newly fail |
+| nukadoko, Ruby engine (290 tests, 19 watched processes) | 38 s | 63 s | 925,000 in 19,000 shapes | 4 times the plain run, 6 tests newly fail |
 
-No test fails under sigtap that passes without it. The RBS::Test column is RBS::Test's own hooks with a collector that records and does not raise, and no sampling, measured in separate runs against a plain run of their own. What sigtap misses there: the methods Ruby runs in C, and breaks that sampling let go.
+No test fails under sigtap that passes without it. The RBS::Test column is RBS::Test's own hooks with a collector that records and does not raise, and no sampling, measured on an earlier commit of each suite against a plain run of its own. What sigtap misses there: the methods Ruby runs in C, and breaks that sampling let go.
 
 The policy sets the price. One more run of two of the suites under each policy, on Ruby 3.4:
 
-| Suite | `shapes:100` | `shapes` | `all` |
+| Suite | `shapes:10000` | `shapes` | `all` |
 | --- | --- | --- | --- |
-| branchout | 50 s, 25 findings | 60 s, 27 findings | 202 s, 27 findings |
-| nukadoko, Ruby engine | 79 s, 17 findings | 97 s, 17 findings | 182 s, 17 findings |
+| branchout | 40 s | 42 s | 70 s |
+| nukadoko, Ruby engine | 63 s | 72 s | 104 s |
 
-In the branchout run, `shapes:100` let 298 methods go and saw 78,000 calls of 1,070,000.
+The three policies reported the same findings for each suite: none for branchout, and four for nukadoko. In the branchout run, `shapes:10000` let 10 methods go and saw 841,000 calls of 1,010,000.
 
 `sigtap run` loads the signatures once, before the command starts, and writes what a watched process needs of them into one file of the run's folder. A watched process reads that file when its first class body ends, and no signature file. For a project with 65 classes in its signatures, measured apart on Ruby 3.4: the load took 0.8 s once, and a process took 0.2 s to load rbs and read the file. When each process loaded the signatures itself, it took 0.7 s in each.
 
