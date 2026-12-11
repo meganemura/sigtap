@@ -46,8 +46,19 @@ module Sigtap
     # code runs on either way, and the report says what was not looked at.
     #: (String subject, Exception error) -> void
     def trouble(subject, error)
-      own { @troubles[[subject, "#{error.class}: #{error.message.to_s.lines.first.to_s.strip}"[0, 300]]] = true }
+      troubled(subject, Ledger.describe(error))
     end
+
+    # A trouble whose words were found elsewhere: in the plan, when the
+    # signatures were loaded by `sigtap run`.
+    #: (String subject, String message) -> void
+    def troubled(subject, message)
+      own { @troubles[[subject, message]] = true }
+    end
+
+    # An error as a report names it: its class and the first line of its message.
+    #: (Exception error) -> String
+    def self.describe(error) = "#{error.class}: #{error.message.to_s.lines.first.to_s.strip}"[0, 300].to_s
 
     #: (Symbol what) -> void
     def count(what)

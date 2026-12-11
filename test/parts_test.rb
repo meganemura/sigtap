@@ -3,6 +3,8 @@
 require "minitest/autorun"
 require "tmpdir"
 require "sigtap"
+require "sigtap/signatures"
+require "rbs/test"
 
 class PartsTest < Minitest::Test
   def test_a_shape_names_classes_and_never_values
@@ -229,5 +231,108 @@ class PartsTest < Minitest::Test
 
   def test_no_steepfile_means_sig_and_lib
     Dir.mktmpdir { assert_equal Sigtap::Steepfile::DEFAULT, Sigtap::Steepfile.read(_1) }
+  end
+
+  FIXTURES = File.expand_path("fixtures", __dir__)
+  SAMPLES = [nil, true, 7, 1.5, "tea", :tea, [1, 2], %w[a b], [], { a: 1 }, { "a" => 1 }, (1..3), proc { 1 }, Object.new, String].freeze
+
+  def plan_of(fixture) = Sigtap::Signatures.plan(Sigtap::Config.from_env({ "SIGTAP_ROOT" => File.join(FIXTURES, fixture) }))
+
+  def checker(builder) = RBS::Test::TypeCheck.new(self_class: Object, builder:, sample_size: 100, unchecked_classes: [], instance_class: Object, class_class: Module)
+
+  def verdict(checker, value, type)
+    [:ok, checker.value(value, type)]
+  rescue StandardError, RBS::BaseError => e
+    [:raised, e.class]
+  end
+
+  # The plan stands in for the signatures: its small environment tells every
+  # value the full one does, and it holds the methods a process would have
+  # taken from the full definitions.
+  def test_a_plan_checks_a_value_as_the_full_signatures_do
+    fixtures = Dir.children(FIXTURES).sort.select { File.directory?(File.join(FIXTURES, _1, "sig")) }
+    loaded = fixtures.reject { plan_of(_1).key?("trouble") }
+    assert_equal fixtures - ["stubless"], loaded
+
+    loaded.each do |fixture|
+      config = Sigtap::Config.from_env({ "SIGTAP_ROOT" => File.join(FIXTURES, fixture) })
+      loader = RBS::EnvironmentLoader.new
+      config.scope.libraries.each { loader.add(library: _1, version: nil) }
+      config.signature_dirs.each { loader.add(path: Pathname(_1)) }
+      full = RBS::DefinitionBuilder.new(env: RBS::Environment.from_loader(loader).resolve_type_names)
+      document = plan_of(fixture)
+      plan = Sigtap::Plan.new(document)
+      real = checker(full)
+      small = checker(plan.builder)
+
+      document.fetch("classes").each_key do |name|
+        type_name = RBS::TypeName.parse("::#{name}")
+        { "instance" => :build_instance, "singleton" => :build_singleton }.each do |kind, build|
+          definition = begin
+            full.public_send(build, type_name)
+          rescue RBS::BaseError
+            nil
+          end
+          signatures = plan.signatures(name, kind)
+          if definition
+            taken = definition.methods.select { |_, method| method.implemented_in == type_name }.keys
+            assert_equal taken.sort, signatures.keys.sort, "#{fixture}: #{name} #{kind}"
+          else
+            assert plan.trouble_of(name), "#{fixture}: #{name}"
+          end
+
+          signatures.each_value do |signature|
+            signature.method_types.each do |method_type|
+              function = method_type.type
+              next unless function.is_a?(RBS::Types::Function)
+
+              types = [function.return_type]
+              function.each_param { types << _1.type }
+              types.product(SAMPLES).each do |type, value|
+                assert_equal verdict(real, value, type), verdict(small, value, type), "#{fixture}: #{name} #{signature.name}: #{type} for #{value.inspect}"
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  def test_a_plan_reads_back_what_was_written
+    Dir.mktmpdir do |dir|
+      document = plan_of("kinds")
+      Sigtap::Plan.write(dir, document)
+      written = Sigtap::Plan.new(document)
+      read = Sigtap::Plan.read(dir)
+
+      assert_equal %w[Kinds Kinds::Box Kinds::Crate Kinds::Shelf], read.declared
+      assert_equal({ "" => %i[Kinds], "Kinds" => %i[Box Crate Shelf] }, read.nested)
+      document.fetch("classes").each_key do |name|
+        %w[instance singleton].each { assert_equal written.signatures(name, _1), read.signatures(name, _1) }
+      end
+      # A `new` made from `initialize` keeps the variance of the class's parameter.
+      assert_equal ["[out T] (T item, ?::Integer count) -> ::Kinds::Crate[T]"], read.signatures("Kinds::Crate", "singleton").fetch(:new).method_types.map(&:to_s)
+      assert_equal [Sigtap::Plan::FILE], Dir.children(dir)
+    end
+  end
+
+  def test_a_class_that_does_not_build_is_in_the_plan_with_its_trouble
+    plan = Sigtap::Plan.new(plan_of("unknown"))
+
+    assert plan.class?("Broken")
+    assert_match(/\ARBS::NoTypeFoundError: .*Could not find Nope\z/, plan.trouble_of("Broken"))
+    assert_nil plan.trouble_of("Plain")
+    assert_equal %i[twice], plan.signatures("Plain", "singleton").keys
+  end
+
+  def test_signatures_that_do_not_load_are_the_plan_s_trouble
+    assert_match(/no-such-library/, Sigtap::Plan.new(plan_of("stubless")).trouble)
+  end
+
+  def test_no_plan_is_a_process_sigtap_run_did_not_start
+    Dir.mktmpdir do |dir|
+      error = assert_raises(RuntimeError) { Sigtap::Plan.read(dir) }
+      assert_includes error.message, "`sigtap run`"
+    end
   end
 end

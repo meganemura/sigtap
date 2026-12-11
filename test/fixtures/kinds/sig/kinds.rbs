@@ -1,0 +1,42 @@
+module Kinds
+  type id = Integer | String
+  # An alias of the project that names another one.
+  type key = id | Symbol
+  type point = { x: Integer, y: Integer }
+  type pair = [String, Integer]
+  type size = :small | :large
+
+  interface _Named
+    def name: () -> String
+  end
+
+  def self.show: (_ToS value) -> String
+  def self.sum: (_Each[Integer] list) -> Integer
+  def self.repeat: (int count, string text) -> String
+  def self.lookup: (key key) -> id
+  def self.call_name: (_Named thing) -> String
+  def self.flip: (point point) -> pair
+  def self.weight: (size size) -> Integer?
+  def self.apply: (^(Integer) -> String block, Integer value) -> String
+  def self.rack: (?bool broken) -> Rack
+
+  class Box[T]
+    def initialize: (T item) -> void
+    def swap: (T item) -> T
+    def times: (T item, Integer count) -> Array[T]
+  end
+
+  # `new` comes from `initialize`, with the type parameter of the class.
+  class Crate[out T]
+    def initialize: (T item, ?Integer count) -> void
+    def count: () -> Integer
+  end
+
+  class Shelf
+    def self.build: (instance from) -> instance
+    def me: (?untyped other) -> self
+    def kind: (?bool name) -> class
+  end
+
+  class Rack = Shelf
+end

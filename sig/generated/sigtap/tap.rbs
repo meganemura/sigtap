@@ -3,7 +3,9 @@
 module Sigtap
   # Watches the methods of the project with one TracePoint per method and
   # checks what it sees with RBS::Test's type checker. This is the one file
-  # that touches RBS::Test, whose checker and call record are not a public API.
+  # that calls RBS::Test, whose checker and call record are not a public API.
+  # What it checks against is the plan that `sigtap run` wrote, never the
+  # signature files themselves.
   #
   # RBS::Test's own hook wraps a method in a method of the same name, which
   # puts a frame on the stack that code reading its caller can see. A
@@ -48,12 +50,12 @@ module Sigtap
 
       attr_reader parameters(): Array[[ Symbol, Symbol ]]
 
-      attr_reader method(): untyped
+      attr_reader method(): Plan::Signature
 
       attr_reader checker(): untyped
 
-      def self.new: (String label, String? at, Array[[ Symbol, Symbol ]] parameters, untyped method, untyped checker) -> instance
-                  | (label: String, at: String?, parameters: Array[[ Symbol, Symbol ]], method: untyped, checker: untyped) -> instance
+      def self.new: (String label, String? at, Array[[ Symbol, Symbol ]] parameters, Plan::Signature method, untyped checker) -> instance
+                  | (label: String, at: String?, parameters: Array[[ Symbol, Symbol ]], method: Plan::Signature, checker: untyped) -> instance
 
       def self.members: () -> [ :label, :at, :parameters, :method, :checker ]
 
@@ -141,16 +143,9 @@ module Sigtap
     # : (Module klass, String name, String? path) -> void
     def bodiless: (Module klass, String name, String? path) -> void
 
-    # : () -> RBS::DefinitionBuilder?
-    def load_signatures: () -> RBS::DefinitionBuilder?
-
-    # The classes the project's own signatures give a method to, and which
-    # class each one is a constant of.
-    # : (RBS::Environment env) -> void
-    def index: (RBS::Environment env) -> void
-
-    # : (RBS::DefinitionBuilder builder, Module owner, String prefix, untyped definition, RBS::TypeName type_name) -> void
-    def watch: (RBS::DefinitionBuilder builder, Module owner, String prefix, untyped definition, RBS::TypeName type_name) -> void
+    # `signatures` holds only the methods the class implements itself.
+    # : (Module owner, String prefix, Hash[Symbol, Plan::Signature] signatures) -> void
+    def watch: (Module owner, String prefix, Hash[Symbol, Plan::Signature] signatures) -> void
 
     # : (untyped key, UnboundMethod body, Subject subject) -> void
     def trace: (untyped key, UnboundMethod body, Subject subject) -> void

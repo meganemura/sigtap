@@ -21,6 +21,8 @@ module Sigtap
     # : (Hash[Symbol, untyped] options) -> OptionParser
     def run_options: (Hash[Symbol, untyped] options) -> OptionParser
 
+    # The signatures are loaded here once, and each watched process reads
+    # the plan made of them in place of the signature files.
     # : (Array[String] argv) -> Integer
     def run_command: (Array[String] argv) -> Integer
 

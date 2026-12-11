@@ -169,7 +169,7 @@ The policy sets the price. One more run of two of the suites under each policy, 
 
 In the branchout run, `shapes:100` let 298 methods go and saw 78,000 calls of 1,070,000.
 
-Most of what remains is the start of each watched process: it loads the signatures once, about 0.5 s for the small example in `test/fixtures/shop`.
+`sigtap run` loads the signatures once, before the command starts, and writes what a watched process needs of them into one file of the run's folder. A watched process reads that file when its first class body ends, and no signature file. For a project with 65 classes in its signatures, measured apart on Ruby 3.4: the load took 0.8 s once, and a process took 0.2 s to load rbs and read the file. When each process loaded the signatures itself, it took 0.7 s in each.
 
 ## License
 

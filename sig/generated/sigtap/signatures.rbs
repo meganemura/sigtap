@@ -1,0 +1,92 @@
+# Generated from lib/sigtap/signatures.rb with RBS::Inline
+
+module Sigtap
+  # Loads the project's signatures once, in the `sigtap run` process, and
+  # writes down what a watched process needs of them as a plan: the methods
+  # of each class the project's signatures declare, and, as RBS text, only
+  # what RBS::Test's checker asks the environment for while it checks a
+  # value. Only `sigtap run` loads this file.
+  #
+  # The plan is read back here before any process uses it, and a class
+  # whose method types do not read back the same is not watched. So a
+  # process checks against the plan alone, and never against the full
+  # environment: there is one way a call is checked.
+  class Signatures
+    # What Ruby raises for a signal or an exit. It ends the command, not the plan.
+    THEIRS: Array[singleton(Exception)]
+
+    KINDS: Hash[String, Symbol]
+
+    # The plan's document. It never raises: signatures that do not load
+    # are the plan's trouble, and the watched processes say so.
+    # : (Config config) -> Hash[String, untyped]
+    def self.plan: (Config config) -> Hash[String, untyped]
+
+    # : (Config config) -> void
+    def initialize: (Config config) -> void
+
+    # : () -> Hash[String, untyped]
+    def document: () -> Hash[String, untyped]
+
+    private
+
+    # A declaration in one of the project's own signature folders.
+    # : (untyped decl) -> bool
+    def own?: (untyped decl) -> bool
+
+    # A class whose signatures do not build keeps the methods built before
+    # that and says why, as a watched process did when it built them itself.
+    # : (String name, RBS::TypeName type_name, untyped entry) -> Hash[String, untyped]
+    def table: (String name, RBS::TypeName type_name, untyped entry) -> Hash[String, untyped]
+
+    # The methods the class implements itself, which are the ones a process can watch.
+    # : (String name, String kind, RBS::Definition definition, RBS::TypeName type_name) -> Hash[String, untyped]
+    def methods: (String name, String kind, RBS::Definition definition, RBS::TypeName type_name) -> Hash[String, untyped]
+
+    # : (RBS::Definition::Method::TypeDef type_def) -> Hash[String, untyped]
+    def overload: (RBS::Definition::Method::TypeDef type_def) -> Hash[String, untyped]
+
+    # : (RBS::MethodType type) -> void
+    def mention_method_type: (RBS::MethodType type) -> void
+
+    # : (Array[RBS::AST::TypeParam] params) -> void
+    def mention_params: (Array[RBS::AST::TypeParam] params) -> void
+
+    # : (untyped type) -> void
+    def mention: (untyped type) -> void
+
+    # The checker asks the environment for three things: the type
+    # parameters of a class (`normalized_module_class_entry`), an interface
+    # (`build_interface`), and an alias (`expand_alias2`). So an interface and
+    # an alias are written whole, and the names they speak of are written
+    # too, until no new name comes; a class is written as its name and its
+    # type parameters. Every namespace of a written name is written as a
+    # class or a module, because `build_interface` asks for it.
+    # : () -> String
+    def types: () -> String
+
+    # : (RBS::TypeName name) -> String
+    def interface: (RBS::TypeName name) -> String
+
+    # : (RBS::TypeName name) -> String
+    def type_alias: (RBS::TypeName name) -> String
+
+    # A class alias is written under its own name, with the type parameters
+    # of the class it names: the checker asks for it by its own name.
+    # : (RBS::TypeName name) -> String
+    def stub: (RBS::TypeName name) -> String
+
+    # : (RBS::AST::Declarations::t decl) -> String
+    def write: (RBS::AST::Declarations::t decl) -> String
+
+    # The plan as a watched process will read it. A method type that does
+    # not read back as the type it was written from takes its class out of
+    # the plan, and an interface or an alias that does not build takes all.
+    # : (Hash[String, untyped] document) -> Hash[String, untyped]
+    def read_back: (Hash[String, untyped] document) -> Hash[String, untyped]
+
+    # The first method of the class whose types read back otherwise, and how.
+    # : (Plan plan, String name) -> String?
+    def misread: (Plan plan, String name) -> String?
+  end
+end

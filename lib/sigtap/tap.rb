@@ -1,15 +1,17 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require "pathname"
 require "logger"
 require "rbs"
 require "rbs/test"
+require_relative "plan"
 
 module Sigtap
   # Watches the methods of the project with one TracePoint per method and
   # checks what it sees with RBS::Test's type checker. This is the one file
-  # that touches RBS::Test, whose checker and call record are not a public API.
+  # that calls RBS::Test, whose checker and call record are not a public API.
+  # What it checks against is the plan that `sigtap run` wrote, never the
+  # signature files themselves.
   #
   # RBS::Test's own hook wraps a method in a method of the same name, which
   # puts a frame on the stack that code reading its caller can see. A
@@ -47,7 +49,7 @@ module Sigtap
       :label,      #: String
       :at,         #: String?
       :parameters, #: Array[[Symbol, Symbol]]
-      :method,     #: untyped
+      :method,     #: Plan::Signature
       :checker     #: untyped
     )
 
@@ -119,11 +121,11 @@ module Sigtap
       @defaults = Defaults.new
       @narrowing = config.narrow ? Narrowing.new : nil #: Narrowing?
       @untyped = config.untyped ? Untyped.new : nil #: Untyped?
-      @declared = [] #: Array[String]
-      @nested = {} #: Hash[String, Array[Symbol]]
       @reached = {} #: Hash[String, bool]
       RBS.logger_level = Logger::FATAL
-      @builder = load_signatures
+      @plan = Plan.read(config.dir) #: Plan
+      trouble = @plan.trouble
+      @ledger.troubled("signatures", trouble) if trouble
     end
 
     # What the process has to say beside its findings: the classes its
@@ -132,15 +134,16 @@ module Sigtap
     # project wrote a signature for), and the rows of `--narrow` and `--untyped`.
     #: () -> Array[Hash[String, untyped]]
     def rows
-      elsewhere = @declared.reject { @reached.key?(_1) }.select { exists?(_1) }
-      [{ "classes" => { "declared" => @declared, "reached" => @reached.keys, "elsewhere" => elsewhere } }] +
+      declared = @plan.declared
+      elsewhere = declared.reject { @reached.key?(_1) }.select { exists?(_1) }
+      [{ "classes" => { "declared" => declared, "reached" => @reached.keys, "elsewhere" => elsewhere } }] +
         (@narrowing&.rows || []) + (@untyped&.rows || [])
     end
 
     # A class is watched when its body ends: its methods exist by then.
     #: () -> void
     def watch_new_classes
-      return unless @builder
+      return if @plan.trouble
 
       Kernel.prepend(ThrowSeen)
       TracePoint.new(:raise) { Tap.raised }.enable
@@ -150,18 +153,19 @@ module Sigtap
 
     #: (Module klass, String? path) -> void
     def class_ended(klass, path)
-      builder = @builder or return
-      name = NAME_OF.bind_call(klass) or return
-      return unless @config.watch_class?(name, path)
+      return if @plan.trouble
 
-      type_name = RBS::TypeName.parse("::#{name}")
-      return unless builder.env.module_name?(type_name)
+      name = NAME_OF.bind_call(klass) or return
+      return unless @config.watch_class?(name, path) && @plan.class?(name)
 
       Thread.handle_interrupt(NOT_NOW) do
         @reached[name] = true
-        watch(builder, klass, "#{name}#", builder.build_instance(type_name), type_name)
-        watch(builder, klass.singleton_class, "#{name}.", builder.build_singleton(type_name), type_name)
-        bodiless(klass, name, path)
+        watch(klass, "#{name}#", @plan.signatures(name, "instance"))
+        watch(klass.singleton_class, "#{name}.", @plan.signatures(name, "singleton"))
+        # A class whose signatures did not build keeps what built before
+        # that, and the classes inside it wait for their own bodies.
+        trouble = @plan.trouble_of(name)
+        trouble ? @ledger.troubled(name, trouble) : bodiless(klass, name, path)
       rescue *THEIRS
         raise
       rescue Exception => e # rubocop:disable Lint/RescueException
@@ -195,7 +199,7 @@ module Sigtap
     # one's body ends, so it is watched then.
     #: (Module klass, String name, String? path) -> void
     def bodiless(klass, name, path)
-      @nested[name]&.each do |constant|
+      @plan.nested[name]&.each do |constant|
         next if @reached.key?("#{name}::#{constant}") || klass.autoload?(constant) || !klass.const_defined?(constant, false)
 
         inner = klass.const_get(constant, false)
@@ -203,51 +207,21 @@ module Sigtap
       end
     end
 
-    #: () -> RBS::DefinitionBuilder?
-    def load_signatures
-      loader = RBS::EnvironmentLoader.new
-      @config.scope.libraries.each { loader.add(library: _1, version: nil) }
-      @config.signature_dirs.each { loader.add(path: Pathname(_1)) }
-      env = RBS::Environment.from_loader(loader).resolve_type_names
-      index(env)
-      RBS::DefinitionBuilder.new(env:)
-    rescue StandardError, RBS::BaseError => e
-      @ledger.trouble("signatures", e)
-      nil
-    end
+    # `signatures` holds only the methods the class implements itself.
+    #: (Module owner, String prefix, Hash[Symbol, Plan::Signature] signatures) -> void
+    def watch(owner, prefix, signatures)
+      return if signatures.empty?
 
-    # The classes the project's own signatures give a method to, and which
-    # class each one is a constant of.
-    #: (RBS::Environment env) -> void
-    def index(env)
-      folders = @config.signature_dirs.map { File.join(_1, "") }
-      env.class_decls.each do |type_name, entry|
-        own = false
-        entry.each_decl do |decl|
-          file = decl.location&.buffer&.name.to_s
-          own ||= folders.any? { file.start_with?(_1) } && decl.members.any?(RBS::AST::Members::MethodDefinition)
-        end
-        next unless own
-
-        @declared << type_name.to_s.delete_prefix("::")
-        around = type_name.namespace.to_s.delete_prefix("::").delete_suffix("::")
-        inner = @nested[around] || [] #: Array[Symbol]
-        @nested[around] = inner << type_name.name
-      end
-    end
-
-    #: (RBS::DefinitionBuilder builder, Module owner, String prefix, untyped definition, RBS::TypeName type_name) -> void
-    def watch(builder, owner, prefix, definition, type_name)
       none = [] #: Array[Module]
       checker = RBS::Test::TypeCheck.new(
-        self_class: owner, builder: builder, sample_size: COLLECTION_SAMPLE, unchecked_classes: none, instance_class: Object, class_class: Module
+        self_class: owner, builder: @plan.builder, sample_size: COLLECTION_SAMPLE, unchecked_classes: none, instance_class: Object, class_class: Module
       )
       own = owner.instance_methods(false) + owner.private_instance_methods(false)
-      definition.methods.each do |name, method|
-        next unless own.include?(name) && method.implemented_in == type_name
+      signatures.each do |name, method|
+        next unless own.include?(name)
 
         label = "#{prefix}#{name}"
-        next @ledger.unwatched(label, "skipped") if method.annotations.any? { _1.string == "rbs:test:skip" } || @config.skips.include?(label)
+        next @ledger.unwatched(label, "skipped") if method.annotations.include?("rbs:test:skip") || @config.skips.include?(label)
 
         body = owner.instance_method(name)
         # An alias runs the body of the method it names, and one trace sees both.
@@ -390,7 +364,7 @@ module Sigtap
     #: (Subject subject, Array[untyped] arguments, untyped result, bool early, bool block_given) -> Array[untyped]
     def errors_of(subject, arguments, result, early, block_given)
       call = early ? RBS::Test::ArgumentsReturn.exception(arguments:, exception: nil) : RBS::Test::ArgumentsReturn.return(arguments:, value: result)
-      trace = RBS::Test::CallTrace.new(method_name: subject.method.defs.first.member.name, method_call: call, block_calls: [], block_given:)
+      trace = RBS::Test::CallTrace.new(method_name: subject.method.name, method_call: call, block_calls: [], block_given:)
       found = [] #: Array[untyped]
       subject.checker.overloaded_call(subject.method, trace.method_name, trace, errors: found).select { KINDS.key?(_1.class) }
     end
@@ -447,7 +421,8 @@ module Sigtap
     # where the signature gives one, and two keywords of one type look the same.
     #: (Subject subject, untyped param) -> String?
     def argument_name(subject, param)
-      function = subject.method.defs.first.type.type
+      # The checker finds no argument wrong in a method typed `(?)`.
+      function = subject.method.defs.fetch(0).type.type #: RBS::Types::Function
       keyword, = function.required_keywords.merge(function.optional_keywords).find { |_, declared| declared.equal?(param) }
       return keyword.to_s if keyword
       return subject.parameters.find { |kind, _| kind == :keyrest }&.last&.to_s if function.rest_keywords.equal?(param)

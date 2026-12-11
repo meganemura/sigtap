@@ -28,6 +28,15 @@ module Sigtap
     # : (String subject, Exception error) -> void
     def trouble: (String subject, Exception error) -> void
 
+    # A trouble whose words were found elsewhere: in the plan, when the
+    # signatures were loaded by `sigtap run`.
+    # : (String subject, String message) -> void
+    def troubled: (String subject, String message) -> void
+
+    # An error as a report names it: its class and the first line of its message.
+    # : (Exception error) -> String
+    def self.describe: (Exception error) -> String
+
     # : (Symbol what) -> void
     def count: (Symbol what) -> void
 

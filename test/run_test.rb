@@ -5,6 +5,7 @@ require "open3"
 require "json"
 require "tmpdir"
 require "sigtap"
+require "sigtap/plan"
 
 # Runs the real command on small projects under test/fixtures, in a process of its own.
 class RunTest < Minitest::Test
@@ -314,6 +315,82 @@ class RunTest < Minitest::Test
       2 findings: 3 methods of 1 class watched in 1 process, 8 calls in 5 shapes
     TEXT
     assert_equal 0, status
+  end
+
+  # Each kind of type a signature can name, kept once and broken once.
+  # `Kinds::Box#swap` takes a type parameter, which any value fits.
+  def test_each_kind_of_type_is_checked_as_its_signature_says
+    out, _, status = sigtap("kinds", "run", "--sample", "all", "--", RbConfig.ruby, "use.rb")
+
+    assert_equal <<~TEXT, out
+      used
+      Kinds.apply: argument block expected ^(::Integer) -> ::String, given Method (1 call)
+        at lib/kinds.rb:19, called from use.rb:21
+      Kinds.call_name: argument _thing expected ::Kinds::_Named, given Integer (1 call)
+        at lib/kinds.rb:13, called from use.rb:15
+      Kinds.flip: argument point expected ::Kinds::point, given Hash[Symbol, Integer] (1 call)
+        at lib/kinds.rb:15, called from use.rb:17
+      Kinds.lookup: return expected ::Kinds::id, given Float (1 call)
+        at lib/kinds.rb:11, called from use.rb:13
+      Kinds.rack: return expected ::Kinds::Shelf, given Kinds::Box (1 call)
+        at lib/kinds.rb:21, called from use.rb:23
+      Kinds.repeat: argument count expected ::int, given String (1 call)
+        at lib/kinds.rb:9, called from use.rb:11
+      Kinds.show: argument _value expected ::_ToS, given BasicObject (1 call)
+        at lib/kinds.rb:5, called from use.rb:7
+      Kinds.sum: argument list expected ::_Each[::Integer], given Integer (1 call)
+        at lib/kinds.rb:7, called from use.rb:9
+      Kinds.weight: argument size expected ::Kinds::size, given Symbol (1 call)
+        at lib/kinds.rb:17, called from use.rb:19
+      Kinds::Box#times: argument count expected ::Integer, given String (1 call)
+        at lib/kinds.rb:34, called from use.rb:28
+      Kinds::Crate#count: return expected ::Integer, given String (1 call)
+        at lib/kinds.rb:46, called from use.rb:32
+      Kinds::Crate#initialize: argument count expected ::Integer, given String (1 call)
+        at lib/kinds.rb:41, called from lib/kinds.rb:39, entered from use.rb:32
+      Kinds::Crate.new: argument count expected ::Integer, given String (1 call)
+        at lib/kinds.rb:39, called from use.rb:32
+      Kinds::Shelf#kind: return expected class, given String (1 call)
+        at lib/kinds.rb:54, called from use.rb:44
+      Kinds::Shelf#me: return expected self, given Integer (1 call)
+        at lib/kinds.rb:52, called from use.rb:42
+      Kinds::Shelf.build: argument _from expected instance, given BasicObject (1 call)
+        at lib/kinds.rb:50, called from use.rb:40
+      refused: Kinds::Crate.new: arguments expected [out T] (T item, ?::Integer count) -> ::Kinds::Crate[T] (1 call, none returned)
+        at lib/kinds.rb:39, called from use.rb:34
+      16 findings: 18 methods of 4 classes watched in 1 process, 36 calls, each checked
+    TEXT
+    assert_equal 0, status
+  end
+
+  def test_a_class_whose_signature_names_no_type_is_not_watched_and_the_rest_is
+    out, _, status = sigtap("unknown", "run", "--", RbConfig.ruby, "lib/plain.rb")
+    sig = File.expand_path("fixtures/unknown/sig/unknown.rbs", __dir__)
+
+    assert_equal <<~TEXT, out
+      4
+      Plain.twice: argument text expected ::String, given Integer (1 call)
+        at lib/plain.rb:9, called from lib/plain.rb:13
+      Plain.twice: return expected ::String, given Integer (1 call)
+        at lib/plain.rb:9, called from lib/plain.rb:13
+      not watched: Broken: RBS::NoTypeFoundError: #{sig}:3:12...3:16: Could not find Nope
+      2 findings: 1 method of 1 class watched in 1 process, 1 call, each checked
+    TEXT
+    assert_equal 0, status
+  end
+
+  # The plan the run writes is for its own processes, and it leaves the folder as it found it.
+  def test_a_run_leaves_no_plan_behind_and_a_process_it_did_not_start_is_not_watched
+    Dir.mktmpdir do |dir|
+      sigtap("shop", "run", "--dir", dir, "--", RbConfig.ruby, "visit.rb")
+      refute_path_exists File.join(dir, Sigtap::Plan::FILE)
+
+      setup = File.expand_path("../lib/sigtap/setup.rb", __dir__)
+      _, err, = Open3.capture3({ "SIGTAP_DIR" => dir }, RbConfig.ruby, "-r#{setup}", "visit.rb", chdir: File.expand_path("fixtures/shop", __dir__))
+      assert_includes err, "only a process that `sigtap run` started is watched"
+      out, = sigtap("shop", "report", dir)
+      assert_includes out, "only a process that `sigtap run` started is watched"
+    end
   end
 
   def test_without_narrow_or_untyped_there_is_no_such_line

@@ -10,7 +10,9 @@ It sets a TracePoint on each method that has a signature, checks what the trace 
 ## Layout
 
 - `lib/sigtap/setup.rb` is loaded with `-r` into every Ruby process of a watched command. It requires nothing until the first class body of the project ends, because the process may not have reached `Bundler.setup` yet.
-- `lib/sigtap/tap.rb` sets the traces and is the one file that touches RBS::Test, whose type checker and call record are not a public API. `defaults.rb` reads which optional parameters have a default that is never nil.
+- `lib/sigtap/signatures.rb` is loaded only by `sigtap run`. It loads the project's signatures once, before the command starts, and writes what a watched process needs of them to `plan.json` in the run's folder: the methods of each class the project's signatures declare, and the few declarations RBS::Test's checker asks for, as RBS text. It reads the plan back before it writes it, and a class whose method types do not read back the same is not watched.
+- `lib/sigtap/plan.rb` writes and reads that file. A watched process reads it in place of the signature files, and parses a class's method types when the class body first ends.
+- `lib/sigtap/tap.rb` sets the traces and checks against the plan. It is the one file that calls RBS::Test, whose type checker and call record are not a public API, and the plan's signatures stand where RBS::Test expects its own method definitions. `defaults.rb` reads which optional parameters have a default that is never nil.
 - `lib/sigtap/sampling.rb` decides which calls are checked. `shape.rb` turns a value into the classes a report speaks of, and into what a sample tells calls apart by.
 - `lib/sigtap/narrowing.rb` keeps, for `--narrow`, which types of an optional or a union no call has used yet.
 - `lib/sigtap/untyped.rb` keeps, for `--untyped`, the shapes the calls gave where a signature says `untyped`.

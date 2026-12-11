@@ -54,8 +54,11 @@ module Sigtap
       end
     end
 
+    # The signatures are loaded here once, and each watched process reads
+    # the plan made of them in place of the signature files.
     #: (Array[String] argv) -> Integer
     def run_command(argv)
+      require_relative "signatures"
       options = {} #: Hash[Symbol, untyped]
       command = run_options(options).order(argv)
       command.shift if command.first == "--"
@@ -66,8 +69,12 @@ module Sigtap
       Sampling.parse(options[:sample]) if options[:sample]
 
       dir = options[:dir] ? File.expand_path(options[:dir]) : Dir.mktmpdir("sigtap")
-      Dir[File.join(dir, "*.jsonl")].each { File.delete(_1) }
-      status = run_to_its_end(watching(dir, options), command)
+      plan = File.join(dir, Plan::FILE)
+      (Dir[File.join(dir, "*.jsonl")] + Dir[plan]).each { File.delete(_1) }
+      env = watching(dir, options)
+      Plan.write(dir, Signatures.plan(Config.from_env(env)))
+      status = run_to_its_end(env, command)
+      FileUtils.rm_f(plan)
       report = Report.read([dir])
       FileUtils.remove_entry(dir) unless options[:dir]
       print(report, options)
