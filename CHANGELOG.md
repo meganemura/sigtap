@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 - `sigtap run -- COMMAND...` runs a command and checks the calls of every Ruby process it starts against the project's RBS signatures. A call that breaks a signature is recorded and returns as it would without sigtap. The report lists each break once, with the shapes that broke it.
 - A method is watched with a TracePoint, which adds no frame to the stack, and checked with RBS::Test's type checker.
 - `--sample shapes:N` checks a call only when its shape is new for the method, and takes the trace off a method after N calls in a row that repeat a shape. The default is `shapes:10000`. `--sample shapes` never lets a method go, and `--sample all` checks every call.
