@@ -1,0 +1,6 @@
+module Late
+  class Stop < StandardError
+  end
+
+  def self.step: (Integer count) -> Integer
+end

@@ -72,6 +72,18 @@ module Sigtap
     # raise or a throw. No value a method returns is equal to it.
     LEFT: Object
 
+    # sigtap rescues whatever its own code raises, so the watched code never
+    # sees it. An exception that another thread, a timeout, or a signal sends
+    # to the thread is not sigtap's: while sigtap works it waits, and it is
+    # raised when the watched code is back. Without this, a timeout that
+    # arrived during a check was written down as a check that broke, and the
+    # code it was meant to stop ran on.
+    NOT_NOW: Hash[Class, Symbol]
+
+    # What Ruby raises for a signal or an exit even through NOT_NOW (an
+    # Interrupt before Ruby 4.0). sigtap's code raises none of these.
+    THEIRS: Array[singleton(Exception)]
+
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT: Array[Finding]
 

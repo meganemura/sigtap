@@ -67,8 +67,7 @@ module Sigtap
 
       dir = options[:dir] ? File.expand_path(options[:dir]) : Dir.mktmpdir("sigtap")
       Dir[File.join(dir, "*.jsonl")].each { File.delete(_1) }
-      system(watching(dir, options), *command)
-      status = $?&.exitstatus || 1
+      status = run_to_its_end(watching(dir, options), command)
       report = Report.read([dir])
       FileUtils.remove_entry(dir) unless options[:dir]
       print(report, options)
@@ -76,6 +75,35 @@ module Sigtap
     rescue ArgumentError, OptionParser::ParseError => e
       @err.puts(e.message)
       2
+    end
+
+    # Runs the command and gives its exit status, 128 plus the signal when a
+    # signal ended it. A TERM sent to sigtap goes on to the command: it is
+    # sent to one process, and sigtap ending alone would leave the command
+    # running with no one to print what it saw. An INT comes from a terminal,
+    # which has sent it to the command as well, so sigtap only stays to
+    # print the report.
+    #: (Hash[String, String] env, Array[String] command) -> Integer
+    def run_to_its_end(env, command)
+      pid = spawn(env, *command)
+      term = Signal.trap("TERM") { pass_on("TERM", pid) }
+      int = Signal.trap("INT") { nil }
+      _, status = Process.wait2(pid)
+      status.exitstatus || 128 + status.termsig.to_i
+    rescue SystemCallError => e
+      @err.puts("sigtap: #{e.message}")
+      127
+    ensure
+      Signal.trap("TERM", term) if term
+      Signal.trap("INT", int) if int
+    end
+
+    # The command may have ended between the signal and here.
+    #: (String signal, Integer pid) -> void
+    def pass_on(signal, pid)
+      Process.kill(signal, pid)
+    rescue SystemCallError
+      nil
     end
 
     # The setup file goes in by its path: a process of another bundle cannot

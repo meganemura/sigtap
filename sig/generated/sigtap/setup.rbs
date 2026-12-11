@@ -41,6 +41,8 @@ module Sigtap
     # : (Exception error) -> void
     def self.blind: (Exception error) -> void
 
+    # What the process saw is written when it ends, also when a signal ends
+    # it. A second signal must not cut the writing short, so it waits.
     # : () -> void
     def self.finish: () -> void
   end

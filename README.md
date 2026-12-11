@@ -43,6 +43,8 @@ Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 calls)
 
 sigtap watches every Ruby process the command starts, and adds up what each one saw.
 
+A TERM sent to `sigtap run` goes on to the command. sigtap waits for the command to end, prints the report of what it saw until then, and exits with 128 plus the signal. An interrupt from the terminal reaches the command by itself, and sigtap stays to print the report.
+
 ## Commands
 
 - `sigtap run [options] -- COMMAND...` runs COMMAND with watching on and prints the report.
@@ -132,7 +134,9 @@ A `not watched:` line with a name and an error is something that went wrong whil
 - **A nil after a throw is not checked.** A method that leaves by `raise` or `throw` returns nil to a trace. sigtap counts each raise and each rescue clause that takes one, so it tells a raise that ends the call from a nil the method returned after a rescue of its own. Ruby tells a trace nothing of a `throw` or a `catch`: when a throw happened while the method ran and it returned nil, sigtap checks its arguments only. The same holds after a raise that C code took with no rescue clause, or that an `ensure` ended with a `return`.
 - **A shape is classes, and a type can say more.** Two calls with the same classes are one shape, and sigtap checks the first. A Symbol, `true`, and `false` count by value, so `:asc | :desc` is checked for each symbol that arrives. A type that tells other values of one class apart (`1 | 2`, a tuple, a record) is checked with the first value only, as long as that value keeps the signature: a break by a later value of the same classes is not seen, so which of those breaks a report holds depends on the order of the calls. `--sample all` checks every call.
 - **Sampling can miss a break.** A method is let go after 10,000 calls in a row that repeat a shape, and is not seen again in that process: a break that comes later is not in the report, and a number of calls stops there. The last line of the report says how many methods were let go, and each line of such a method says `before it was let go`. `--sample shapes` never lets a method go.
-- **A process that ends with `exit!`, or is killed, writes nothing.**
+- **A process that ends with `exit!`, or that a KILL ends, writes nothing.** A process that a TERM or an interrupt ends writes what it saw as it ends.
+- **A TERM for the whole process group reaches the command twice:** once from its sender, and once from sigtap, which passes on the one it got. GNU `timeout` signals the group, and signals only sigtap with `--foreground`.
+- **An exception from outside waits for a check to end.** A timeout, a `Thread#raise`, or a signal that arrives while sigtap checks a call is raised when the check is done, at the return of that call. A check is short, and the exception is never lost.
 - sigtap calls RBS::Test's type checker, which is not a public API, so it allows one major version of rbs.
 
 ## What it costs

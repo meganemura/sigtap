@@ -60,9 +60,11 @@ module Sigtap
       nil
     end
 
+    # What the process saw is written when it ends, also when a signal ends
+    # it. A second signal must not cut the writing short, so it waits.
     #: () -> void
     def self.finish
-      @ledger&.write(@tap&.rows || [])
+      Thread.handle_interrupt(Object => :never) { @ledger&.write(@tap&.rows || []) }
     end
 
     @waiting = TracePoint.new(:end) do |tp|

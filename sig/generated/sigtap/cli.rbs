@@ -24,6 +24,19 @@ module Sigtap
     # : (Array[String] argv) -> Integer
     def run_command: (Array[String] argv) -> Integer
 
+    # Runs the command and gives its exit status, 128 plus the signal when a
+    # signal ended it. A TERM sent to sigtap goes on to the command: it is
+    # sent to one process, and sigtap ending alone would leave the command
+    # running with no one to print what it saw. An INT comes from a terminal,
+    # which has sent it to the command as well, so sigtap only stays to
+    # print the report.
+    # : (Hash[String, String] env, Array[String] command) -> Integer
+    def run_to_its_end: (Hash[String, String] env, Array[String] command) -> Integer
+
+    # The command may have ended between the signal and here.
+    # : (String signal, Integer pid) -> void
+    def pass_on: (String signal, Integer pid) -> void
+
     # The setup file goes in by its path: a process of another bundle cannot
     # find the gem by name, and it must still start.
     # : (String dir, Hash[Symbol, untyped] options) -> Hash[String, String]

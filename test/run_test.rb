@@ -209,6 +209,24 @@ class RunTest < Minitest::Test
     assert_equal 1, status
   end
 
+  # Before, the exception was written down as a check that broke, and the loop ran on to its deadline.
+  def test_an_exception_another_thread_sends_during_a_check_reaches_the_code
+    out, _, status = sigtap("late", "run", "--sample", "all", "--", RbConfig.ruby, "stop.rb")
+
+    assert_match(/\Astopped\n0 findings: 1 method of 1 class watched in 1 process, \d+ calls, each checked\n\z/, out)
+    assert_equal 0, status
+  end
+
+  def test_a_term_goes_on_to_the_command_and_the_report_says_what_it_saw
+    Open3.popen3(RbConfig.ruby, "-I#{LIB}", EXE, "run", "--", RbConfig.ruby, "wait.rb", chdir: File.expand_path("fixtures/late", __dir__)) do |_, out, _, run|
+      assert_equal "ready\n", out.gets
+      Process.kill("TERM", run.pid)
+
+      assert_equal "0 findings: 1 method of 1 class watched in 1 process, 1 call, each checked\n", out.read
+      assert_equal 128 + Signal.list.fetch("TERM"), run.value.exitstatus
+    end
+  end
+
   def test_narrow_lists_the_types_a_signature_allows_and_no_call_used
     out, _, status = sigtap("depot", "run", "--narrow", "--", RbConfig.ruby, "lib/depot.rb")
 

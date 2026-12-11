@@ -1,0 +1,6 @@
+# rbs 4.2 declares `Thread.handle_interrupt` with no block, and it is only
+# ever called with one. The gem does not ship this folder.
+class Thread
+  def self.handle_interrupt: [T] (Hash[untyped, Symbol] mask) { () -> T } -> T
+                           | ...
+end

@@ -59,6 +59,16 @@ module Sigtap
     # Stands where a return value would in the shape of a call that left by a
     # raise or a throw. No value a method returns is equal to it.
     LEFT = Object.new.freeze #: Object
+    # sigtap rescues whatever its own code raises, so the watched code never
+    # sees it. An exception that another thread, a timeout, or a signal sends
+    # to the thread is not sigtap's: while sigtap works it waits, and it is
+    # raised when the watched code is back. Without this, a timeout that
+    # arrived during a check was written down as a check that broke, and the
+    # code it was meant to stop ran on.
+    NOT_NOW = { Object => :never }.freeze #: Hash[Class, Symbol]
+    # What Ruby raises for a signal or an exit even through NOT_NOW (an
+    # Interrupt before Ruby 4.0). sigtap's code raises none of these.
+    THEIRS = [SignalException, SystemExit, NoMemoryError].freeze #: Array[singleton(Exception)]
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT = Array.new.freeze #: Array[Finding]
 
@@ -147,12 +157,16 @@ module Sigtap
       type_name = RBS::TypeName.parse("::#{name}")
       return unless builder.env.module_name?(type_name)
 
-      @reached[name] = true
-      watch(builder, klass, "#{name}#", builder.build_instance(type_name), type_name)
-      watch(builder, klass.singleton_class, "#{name}.", builder.build_singleton(type_name), type_name)
-      bodiless(klass, name, path)
-    rescue Exception => e # rubocop:disable Lint/RescueException
-      @ledger.trouble(name || klass.inspect, e)
+      Thread.handle_interrupt(NOT_NOW) do
+        @reached[name] = true
+        watch(builder, klass, "#{name}#", builder.build_instance(type_name), type_name)
+        watch(builder, klass.singleton_class, "#{name}.", builder.build_singleton(type_name), type_name)
+        bodiless(klass, name, path)
+      rescue *THEIRS
+        raise
+      rescue Exception => e # rubocop:disable Lint/RescueException
+        @ledger.trouble(name, e)
+      end
     end
 
     private
@@ -307,30 +321,33 @@ module Sigtap
     # `early` says the call left by a raise or a throw, and `result` is no return value.
     #: (untyped key, Subject subject, Array[untyped] values, untyped result, bool early) -> void
     def returned(key, subject, values, result, early)
-      fiber = Thread.current
-      fiber[BUSY] = true
-      @ledger.count(:calls)
-      shape = [values.map { Shape.sampled(_1) }, early ? LEFT : Shape.sampled(result)]
-      verdict = @lock.synchronize { @sampling.see(key, shape) }
-      @ledger.count(:shapes) if verdict.fresh
-      if verdict.check
-        found = check(subject, values, result, early)
-        unless found.empty?
-          @lock.synchronize { @sampling.broke(key, shape) } if verdict.fresh
-          site = nil #: [String?, String?]?
-          found.each { |finding| @ledger.add(finding) { site ||= call_site } }
+      Thread.handle_interrupt(NOT_NOW) do
+        Thread.current[BUSY] = true
+        @ledger.count(:calls)
+        shape = [values.map { Shape.sampled(_1) }, early ? LEFT : Shape.sampled(result)]
+        verdict = @lock.synchronize { @sampling.see(key, shape) }
+        @ledger.count(:shapes) if verdict.fresh
+        if verdict.check
+          found = check(subject, values, result, early)
+          unless found.empty?
+            @lock.synchronize { @sampling.broke(key, shape) } if verdict.fresh
+            site = nil #: [String?, String?]?
+            found.each { |finding| @ledger.add(finding) { site ||= call_site } }
+          end
         end
+        @narrowing&.see(key, values, result, early) { |value, type| subject.checker.value(value, type) }
+        @untyped&.see(key, values.map { Shape.of(_1) }, early ? nil : Shape.of(result))
+        if verdict.release
+          @watched[key]&.disable
+          @ledger.released(subject.label)
+        end
+      rescue *THEIRS
+        raise
+      rescue Exception => e # rubocop:disable Lint/RescueException
+        @ledger.trouble(subject.label, e)
+      ensure
+        Thread.current[BUSY] = false
       end
-      @narrowing&.see(key, values, result, early) { |value, type| subject.checker.value(value, type) }
-      @untyped&.see(key, values.map { Shape.of(_1) }, early ? nil : Shape.of(result))
-      if verdict.release
-        @watched[key]&.disable
-        @ledger.released(subject.label)
-      end
-    rescue Exception => e # rubocop:disable Lint/RescueException
-      @ledger.trouble(subject.label, e)
-    ensure
-      Thread.current[BUSY] = false
     end
 
     # What the call broke, and nothing when it kept its signature.

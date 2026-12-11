@@ -27,7 +27,7 @@ Do not reference private tools, private repositories, or internal working docume
 ## Rules
 
 - The one runtime dependency is `rbs`, at one major version. Development dependencies are pinned exactly. Add a dependency only with the owner's approval.
-- sigtap never raises into the watched code, never changes what a call returns, and adds no frame to the stack. `test/fixtures/edges` holds the cases; its output is the same watched and not. What sigtap cannot watch becomes a `not watched:` line or a count.
+- sigtap never raises into the watched code, never changes what a call returns, and adds no frame to the stack. It never keeps an exception that is not its own either: one that a timeout, another thread, or a signal sends waits while sigtap works (`Tap::NOT_NOW`) and is raised in the watched code after. `test/fixtures/edges` holds the cases; its output is the same watched and not. What sigtap cannot watch becomes a `not watched:` line or a count.
 - A finding that is not a real break is worse than a miss. Where a trace cannot tell (a nil that may be a default, a nil after a raise), sigtap does not report.
 - A report holds shapes (class names), never values.
 - `lib/sigtap/setup.rb` requires nothing at load, not even a default gem.
@@ -42,5 +42,5 @@ Do not reference private tools, private repositories, or internal working docume
 
 - `bundle exec bin/test` runs every test. `bundle exec bin/test test/parts_test.rb` runs one file.
 - `bundle exec rbs-inline --output=sig/generated lib` writes `sig/generated/`.
-- `bundle exec steep check` checks `lib/` against `sig/`.
+- `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`, which corrects signatures of Ruby that `lib/` calls and is not shipped.
 - `cd test/fixtures/shop && bundle exec ../../../exe/sigtap run -- ruby visit.rb` runs the command on the example.

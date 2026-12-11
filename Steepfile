@@ -1,6 +1,7 @@
-# Checks lib/ against sig/, which rbs-inline writes from the comments in lib/.
+# Checks lib/ against sig/, which rbs-inline writes from the comments in lib/,
+# and sig-deps/, which corrects signatures of Ruby that lib/ calls.
 target :lib do
-  signature "sig"
+  signature "sig", "sig-deps"
   check "lib"
   library "pathname", "json", "optparse", "fileutils", "tmpdir", "securerandom", "prism", "rbs", "logger"
 
