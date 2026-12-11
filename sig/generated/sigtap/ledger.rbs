@@ -18,8 +18,10 @@ module Sigtap
 
     # The block gives the line that made the call and the line outside the
     # checked code that led there. It is called for the first calls only.
-    # : (Finding finding) { () -> [String?, String?] } -> void
-    def add: (Finding finding) { () -> [ String?, String? ] } -> void
+    # `left` says the call ended in a raise or a throw: a report tells a
+    # value the code took from one it did not.
+    # : (Finding finding, ?bool left) { () -> [String?, String?] } -> void
+    def add: (Finding finding, ?bool left) { () -> [ String?, String? ] } -> void
 
     # A class sigtap could not watch, or a check that broke. The watched
     # code runs on either way, and the report says what was not looked at.
@@ -47,8 +49,8 @@ module Sigtap
 
     private
 
-    # : (String? at) -> { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }
-    def blank: (String? at) -> { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }
+    # : (String? at) -> { given: Hash[String, bool], count: Integer, left: Integer, at: String?, from: Array[String], entered: Array[String] }
+    def blank: (String? at) -> { given: Hash[String, bool], count: Integer, left: Integer, at: String?, from: Array[String], entered: Array[String] }
 
     # : (Array[String] sites, String? site) -> void
     def keep: (Array[String] sites, String? site) -> void

@@ -109,11 +109,11 @@ class RunTest < Minitest::Test
 
     assert_equal(
       { "finding" => { "method" => "Shop::Cart#add", "kind" => "argument", "name" => "price", "expected" => "::Integer", "given" => ["Float"],
-                       "count" => 1, "at" => "lib/shop/cart.rb:9", "from" => ["visit.rb:10"], "entered" => [] } },
+                       "count" => 1, "left" => 0, "at" => "lib/shop/cart.rb:9", "from" => ["visit.rb:10"], "entered" => [] } },
       entries.first
     )
     assert_equal(
-      { "summary" => { "findings" => 4, "processes" => 1, "classes" => 2, "methods" => 7, "not_watched" => 0, "calls" => 13, "shapes" => 9, "checks" => 11, "released" => 0 } },
+      { "summary" => { "findings" => 4, "refused" => 0, "processes" => 1, "classes" => 2, "methods" => 7, "not_watched" => 0, "calls" => 13, "shapes" => 9, "checks" => 11, "released" => 0 } },
       entries.last
     )
   end
@@ -300,15 +300,18 @@ class RunTest < Minitest::Test
   # A Symbol counts by its name, so the order that is not in the signature is
   # found after one that is. A number counts by its class, and the call that
   # repeats a broken shape with a count the signature takes is not counted.
+  # `only` raised for the order its signature rules out, so that is no finding.
   def test_a_signature_that_lists_values_is_checked_by_value
     out, _, status = sigtap("pick", "run", "--", RbConfig.ruby, "lib/pick.rb")
 
     assert_equal <<~TEXT, out
       Pick.go: argument order expected :rule | :rotate, given Symbol (1 call)
-        at lib/pick.rb:6, called from lib/pick.rb:12
+        at lib/pick.rb:7, called from lib/pick.rb:19
       Pick.take: argument count expected 1 | 2, given Integer (2 calls)
-        at lib/pick.rb:8, called from lib/pick.rb:14, lib/pick.rb:16
-      2 findings: 2 methods of 1 class watched in 1 process, 6 calls in 3 shapes
+        at lib/pick.rb:9, called from lib/pick.rb:21, lib/pick.rb:23
+      refused: Pick.only: argument order expected :rule, given Symbol (1 call, none returned)
+        at lib/pick.rb:11, called from lib/pick.rb:26
+      2 findings: 3 methods of 1 class watched in 1 process, 8 calls in 5 shapes
     TEXT
     assert_equal 0, status
   end

@@ -26,11 +26,14 @@ module Sigtap
 
     # The block gives the line that made the call and the line outside the
     # checked code that led there. It is called for the first calls only.
-    #: (Finding finding) { () -> [String?, String?] } -> void
-    def add(finding)
+    # `left` says the call ended in a raise or a throw: a report tells a
+    # value the code took from one it did not.
+    #: (Finding finding, ?bool left) { () -> [String?, String?] } -> void
+    def add(finding, left = false)
       own do
         row = (@findings[[finding.method, finding.kind, finding.name, finding.expected]] ||= blank(finding.at))
         row[:given][finding.given] = true if finding.given
+        row[:left] += 1 if left
         if (row[:count] += 1) <= ASKED
           from, entered = yield
           keep(row[:from], from)
@@ -75,7 +78,7 @@ module Sigtap
       rows = own do
         @findings.map do |(method, kind, name, expected), row|
           { "finding" => { "method" => method, "kind" => kind, "name" => name, "expected" => expected, "given" => row[:given].keys.sort,
-                           "count" => row[:count], "at" => row[:at], "from" => row[:from], "entered" => row[:entered] } }
+                           "count" => row[:count], "left" => row[:left], "at" => row[:at], "from" => row[:from], "entered" => row[:entered] } }
         end +
           @troubles.keys.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
           more + [{ "watched" => @watched.keys }, { "unwatched" => @unwatched }, { "released" => @released.keys },
@@ -87,12 +90,12 @@ module Sigtap
 
     private
 
-    #: (String? at) -> { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }
+    #: (String? at) -> { given: Hash[String, bool], count: Integer, left: Integer, at: String?, from: Array[String], entered: Array[String] }
     def blank(at)
       given = {} #: Hash[String, bool]
       from = [] #: Array[String]
       entered = [] #: Array[String]
-      { given:, count: 0, at:, from:, entered: }
+      { given:, count: 0, left: 0, at:, from:, entered: }
     end
 
     #: (Array[String] sites, String? site) -> void
@@ -103,7 +106,7 @@ module Sigtap
     #: () -> void
     def reset
       @pid = Process.pid
-      @findings = {} #: Hash[[String, String, String?, String], { given: Hash[String, bool], count: Integer, at: String?, from: Array[String], entered: Array[String] }]
+      @findings = {} #: Hash[[String, String, String?, String], { given: Hash[String, bool], count: Integer, left: Integer, at: String?, from: Array[String], entered: Array[String] }]
       @troubles = {} #: Hash[[String, String], bool]
       @counts = Hash.new(0) #: Hash[Symbol, Integer]
       @watched = {} #: Hash[String, bool]

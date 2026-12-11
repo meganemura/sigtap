@@ -18,18 +18,20 @@ module Sigtap
 
       attr_reader count(): Integer
 
+      attr_reader left(): Integer
+
       attr_reader at(): String?
 
       attr_reader from(): Array[String]
 
       attr_reader entered(): Array[String]
 
-      def self.new: (String method, String kind, String? name, String expected, Array[String] given, Integer count, String? at, Array[String] from, Array[String] entered) -> instance
-                  | (method: String, kind: String, name: String?, expected: String, given: Array[String], count: Integer, at: String?, from: Array[String], entered: Array[String]) -> instance
+      def self.new: (String method, String kind, String? name, String expected, Array[String] given, Integer count, Integer left, String? at, Array[String] from, Array[String] entered) -> instance
+                  | (method: String, kind: String, name: String?, expected: String, given: Array[String], count: Integer, left: Integer, at: String?, from: Array[String], entered: Array[String]) -> instance
 
-      def self.members: () -> [ :method, :kind, :name, :expected, :given, :count, :at, :from, :entered ]
+      def self.members: () -> [ :method, :kind, :name, :expected, :given, :count, :left, :at, :from, :entered ]
 
-      def members: () -> [ :method, :kind, :name, :expected, :given, :count, :at, :from, :entered ]
+      def members: () -> [ :method, :kind, :name, :expected, :given, :count, :left, :at, :from, :entered ]
     end
 
     # A type a signature allows that no call used, in any process.
@@ -82,6 +84,8 @@ module Sigtap
 
     attr_reader rows: Array[Row]
 
+    attr_reader refused: Array[Row]
+
     attr_reader troubles: Array[[ String, String ]]
 
     attr_reader narrows: Array[Narrow]
@@ -101,8 +105,8 @@ module Sigtap
     # : (Array[String] dirs) -> Report
     def self.read: (Array[String] dirs) -> Report
 
-    # : (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize: (rows: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    # : (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    def initialize: (rows: Array[Row], refused: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
 
     # : () -> bool
     def clean?: () -> bool
@@ -136,8 +140,8 @@ module Sigtap
 
     # The break on one line, and under it where to look: the method, the
     # lines that called it, and the lines outside the checked code that led there.
-    # : (Row row) -> Array[String]
-    def finding_lines: (Row row) -> Array[String]
+    # : (Row row, ?String label) -> Array[String]
+    def finding_lines: (Row row, ?String label) -> Array[String]
 
     # Says what the calls did, and not what the code can do: a path no call
     # took may still give the type.

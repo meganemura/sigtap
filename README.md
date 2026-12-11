@@ -41,6 +41,15 @@ Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 calls)
   at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
 ```
 
+A value that its signature rules out is a finding when the method took it and returned. When every call that gave the value ended in a raise, the code did not take it, and that is most often a test of the refusal. Such a value has a line of its own:
+
+```
+refused: Pick.only: argument order expected :rule, given Symbol (1 call, none returned)
+  at lib/pick.rb:11, called from lib/pick.rb:26
+```
+
+`--fail` and the number of findings do not count a `refused:` line. When some of the calls returned, the line is a finding and says how many did not (`(5 calls, 2 did not return)`). In the JSON, a finding has `left`, the number of its calls that did not return, and a refused value is a `{"refused": ...}` row with the keys of a finding.
+
 sigtap watches every Ruby process the command starts, and adds up what each one saw.
 
 A TERM sent to `sigtap run` goes on to the command. sigtap waits for the command to end, prints the report of what it saw until then, and exits with 128 plus the signal. An interrupt from the terminal reaches the command by itself, and sigtap stays to print the report.

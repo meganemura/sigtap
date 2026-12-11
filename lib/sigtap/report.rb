@@ -15,6 +15,7 @@ module Sigtap
       :expected, #: String
       :given,    #: Array[String]
       :count,    #: Integer
+      :left,     #: Integer
       :at,       #: String?
       :from,     #: Array[String]
       :entered   #: Array[String]
@@ -52,6 +53,7 @@ module Sigtap
     }.freeze #: Hash[String, [String, String, String, String]]
 
     attr_reader :rows #: Array[Row]
+    attr_reader :refused #: Array[Row]
     attr_reader :troubles #: Array[[String, String]]
     attr_reader :narrows #: Array[Narrow]
     attr_reader :untyped #: Array[UntypedPlace]
@@ -80,9 +82,10 @@ module Sigtap
         File.foreach(file) do |line|
           entry = JSON.parse(line)
           if (f = entry["finding"])
-            row = (rows[[f["method"], f["kind"], f["name"], f["expected"]]] ||= { "given" => [], "count" => 0, "at" => f["at"], "from" => [], "entered" => [] })
+            row = (rows[[f["method"], f["kind"], f["name"], f["expected"]]] ||= { "given" => [], "count" => 0, "left" => 0, "at" => f["at"], "from" => [], "entered" => [] })
             row["given"] |= f["given"]
             row["count"] += f["count"]
+            row["left"] += f["left"].to_i
             row["from"] = (row["from"] | (f["from"] || [])).first(Ledger::SITES)
             row["entered"] = (row["entered"] | (f["entered"] || [])).first(Ledger::SITES)
           elsif (t = entry["trouble"])
@@ -117,10 +120,16 @@ module Sigtap
       (declared - reached).each { unwatched[_1] = elsewhere.include?(_1) ? "elsewhere" : "unloaded" }
       # A process that could not start watching is named by how many there were of it.
       sightless = blind.sort.map { |message, count| ["#{count} #{count == 1 ? "process" : "processes"}", message] } #: Array[[String, String]]
+      # A value the signature rules out, given in calls that all ended in a
+      # raise, is a value the code did not take: most often a test of that
+      # refusal. A call that returned took the value, and that is a finding.
+      refused, findings = rows.map { |(method, kind, name, expected), row|
+        Row.new(method:, kind:, name:, expected:, given: row["given"].sort, count: row["count"], left: row["left"], at: row["at"], from: row["from"],
+                entered: row["entered"])
+      }.sort_by { [_1.method, _1.kind, _1.name.to_s, _1.expected] }.partition { _1.left == _1.count }
       new(
-        rows: rows.map { |(method, kind, name, expected), row|
-          Row.new(method:, kind:, name:, expected:, given: row["given"].sort, count: row["count"], at: row["at"], from: row["from"], entered: row["entered"])
-        }.sort_by { [_1.method, _1.kind, _1.name.to_s, _1.expected] },
+        rows: findings,
+        refused: refused,
         troubles: troubles.keys.sort + sightless,
         narrows: narrows.reject { |_, narrow| narrow["unseen"].empty? }
           .map { |(method, where, declared_type), narrow|
@@ -138,9 +147,10 @@ module Sigtap
       )
     end
 
-    #: (rows: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize(rows:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:)
+    #: (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    def initialize(rows:, refused:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:)
       @rows = rows
+      @refused = refused
       @troubles = troubles
       @narrows = narrows
       @untyped = untyped
@@ -157,6 +167,7 @@ module Sigtap
     #: () -> String
     def to_text
       lines = rows.flat_map { finding_lines(_1) }
+      lines += refused.flat_map { finding_lines(_1, "refused: ") }
       lines += troubles.map { |subject, message| "not watched: #{subject}: #{message}" }
       lines += narrows.map { narrow_line(_1) }
       lines += untyped.map { untyped_line(_1) }
@@ -181,6 +192,7 @@ module Sigtap
     #: () -> String
     def to_json_lines
       entries = rows.map { { "finding" => _1.to_h.transform_keys(&:to_s) } } +
+        refused.map { { "refused" => _1.to_h.transform_keys(&:to_s) } } +
         troubles.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
         narrows.map { { "narrow" => _1.to_h.transform_keys(&:to_s) } } +
         untyped.map { { "untyped" => _1.to_h.transform_keys(&:to_s) } } +
@@ -194,7 +206,7 @@ module Sigtap
     # The same keys whatever the run did, so a reader need not ask whether one is there.
     #: () -> Hash[String, Integer]
     def totals
-      { "findings" => rows.size, "processes" => processes, "classes" => classes, "methods" => watched.size, "not_watched" => unwatched.size,
+      { "findings" => rows.size, "refused" => refused.size, "processes" => processes, "classes" => classes, "methods" => watched.size, "not_watched" => unwatched.size,
         "calls" => counts["calls"], "shapes" => counts["shapes"], "checks" => counts["checks"], "released" => released.size }
     end
 
@@ -212,14 +224,18 @@ module Sigtap
 
     # The break on one line, and under it where to look: the method, the
     # lines that called it, and the lines outside the checked code that led there.
-    #: (Row row) -> Array[String]
-    def finding_lines(row)
+    #: (Row row, ?String label) -> Array[String]
+    def finding_lines(row, label = "")
       given = row.given.empty? ? "" : ", given #{row.given.join(", ")}"
       places = [] #: Array[String]
       places << "at #{row.at}" if row.at
       places << "called from #{row.from.join(", ")}" unless row.from.empty?
       places << "entered from #{row.entered.join(", ")}" unless row.entered.empty?
-      head = "#{row.method}: #{[row.kind, row.name].compact.join(" ")} expected #{row.expected}#{given} (#{calls_of(row.method, row.count)})"
+      left = if row.left.zero? then ""
+             elsif row.left == row.count then ", none returned"
+             else ", #{row.left} did not return"
+             end
+      head = "#{label}#{row.method}: #{[row.kind, row.name].compact.join(" ")} expected #{row.expected}#{given} (#{calls_of(row.method, row.count, left)})"
       places.empty? ? [head] : [head, "  #{places.join(", ")}"]
     end
 

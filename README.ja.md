@@ -51,6 +51,20 @@ Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 calls)
   at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
 ```
 
+シグネチャが認めない値は、メソッドがそれを受け取って値を返したときに、ずれになります。
+その値を渡した呼び出しがどれも raise で終わったときは、コードがその値を受け取らなかったということです。
+たいていは、断ることを確かめるテストです。
+そういう値は、別の行で出します。
+
+```
+refused: Pick.only: argument order expected :rule, given Symbol (1 call, none returned)
+  at lib/pick.rb:11, called from lib/pick.rb:26
+```
+
+`--fail` とずれの数は、`refused:` の行を数えません。
+値を返した呼び出しが 1 つでもあれば、その行はずれで、返さなかった呼び出しの数が出ます(`(5 calls, 2 did not return)`)。
+JSON では、ずれの行に `left`(返さなかった呼び出しの数)があり、断られた値は、ずれと同じキーを持つ `{"refused": ...}` の行になります。
+
 sigtap は、コマンドが起動したすべての Ruby プロセスを見て、それぞれが見たものを足し合わせます。
 
 `sigtap run` に送った TERM は、コマンドに渡します。

@@ -332,7 +332,7 @@ module Sigtap
           unless found.empty?
             @lock.synchronize { @sampling.broke(key, shape) } if verdict.fresh
             site = nil #: [String?, String?]?
-            found.each { |finding| @ledger.add(finding) { site ||= call_site } }
+            found.each { |finding| @ledger.add(finding, early) { site ||= call_site } }
           end
         end
         @narrowing&.see(key, values, result, early) { |value, type| subject.checker.value(value, type) }

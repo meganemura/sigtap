@@ -104,6 +104,39 @@ class PartsTest < Minitest::Test
     end
   end
 
+  # A wrong value that every call raised for is one the code did not take. One call that returned makes it a finding.
+  def test_a_report_takes_a_value_no_call_returned_from_for_refused_and_not_for_a_finding
+    Dir.mktmpdir do |dir|
+      ledger = Sigtap::Ledger.new(dir)
+      refused = Sigtap::Finding.new(method: "M.only", kind: "argument", name: "a", expected: "::String", given: "nil", at: "m.rb:1")
+      taken = Sigtap::Finding.new(method: "M.some", kind: "argument", name: "a", expected: "::String", given: "nil", at: "m.rb:5")
+      2.times { ledger.add(refused, true) { ["t.rb:1", nil] } }
+      ledger.add(taken, true) { ["t.rb:2", nil] }
+      ledger.add(taken, false) { ["t.rb:3", nil] }
+      ledger.write
+      report = Sigtap::Report.read([dir])
+
+      assert_equal <<~TEXT, report.to_text
+        M.some: argument a expected ::String, given nil (2 calls, 1 did not return)
+          at m.rb:5, called from t.rb:2, t.rb:3
+        refused: M.only: argument a expected ::String, given nil (2 calls, none returned)
+          at m.rb:1, called from t.rb:1
+        1 finding: 0 methods of 0 classes watched in 1 process, 0 calls
+      TEXT
+      refute_predicate report, :clean?
+    end
+  end
+
+  def test_a_report_with_refused_values_only_is_clean
+    Dir.mktmpdir do |dir|
+      ledger = Sigtap::Ledger.new(dir)
+      ledger.add(Sigtap::Finding.new(method: "M.only", kind: "argument", name: "a", expected: "::String", given: "nil", at: nil), true) { [nil, nil] }
+      ledger.write
+
+      assert_predicate Sigtap::Report.read([dir]), :clean?
+    end
+  end
+
   def test_narrowing_takes_a_union_inside_an_optional_apart
     narrowing = Sigtap::Narrowing.new
     method_types = [RBS::Parser.parse_method_type("(?(String | Integer)? a) -> void")]
