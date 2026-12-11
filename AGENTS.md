@@ -36,7 +36,7 @@ Do not reference private tools, private repositories, or internal working docume
 - Every change a user can notice adds a line under `## [Unreleased]` in `CHANGELOG.md`.
 - Comments say why. Each file starts with its responsibility.
 - `main` is pushed directly.
-- A release or a change of the repository's visibility is the owner's to run.
+- A release or a change of the repository's visibility is the owner's to run. A commit that changes `lib/sigtap/version.rb` and lands on `main` starts `.github/workflows/release.yml`; `docs/releasing.md` has the steps.
 
 ## Commands
 

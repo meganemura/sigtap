@@ -5,7 +5,7 @@ require_relative "lib/sigtap/version"
 Gem::Specification.new do |spec|
   spec.name = "sigtap"
   spec.version = Sigtap::VERSION
-  spec.summary = "Check real calls against RBS signatures without stopping the code: RBS::Test with sampling and a grouped report"
+  spec.summary = "Check real calls against RBS signatures while the code runs to its end: traces with sampling and one report"
   spec.authors = ["meganemura"]
   spec.homepage = "https://github.com/meganemura/sigtap"
   spec.license = "MIT"
@@ -19,7 +19,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "exe/*", "README.md", "README.ja.md", "LICENSE", "CHANGELOG.md"]
   spec.bindir = "exe"
   spec.executables = ["sigtap"]
-  # sigtap drives RBS::Test's tester and hook, which are not a public API,
-  # so it follows one major version of rbs.
+  # sigtap calls RBS::Test's type checker, which is not a public API, so it
+  # follows one major version of rbs.
   spec.add_dependency "rbs", "~> 4.0"
 end
