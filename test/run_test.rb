@@ -239,7 +239,7 @@ class RunTest < Minitest::Test
   def test_an_exception_another_thread_sends_during_a_check_reaches_the_code
     out, _, status = sigtap("late", "run", "--sample", "all", "--", RbConfig.ruby, "stop.rb")
 
-    assert_match(/\Astopped\n0 findings: 1 method of 1 class watched in 1 process, \d+ calls, each checked\n\z/, out)
+    assert_match(/\Astopped\n0 findings: 2 methods of 1 class watched in 1 process, \d+ calls, each checked\n\z/, out)
     assert_equal 0, status
   end
 
@@ -248,7 +248,7 @@ class RunTest < Minitest::Test
       assert_equal "ready\n", out.gets
       Process.kill("TERM", run.pid)
 
-      assert_equal "0 findings: 1 method of 1 class watched in 1 process, 1 call, each checked\n", out.read
+      assert_equal "0 findings: 2 methods of 1 class watched in 1 process, 1 call, each checked\n", out.read
       assert_equal 128 + Signal.list.fetch("TERM"), run.value.exitstatus
     end
   end

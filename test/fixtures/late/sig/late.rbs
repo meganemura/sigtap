@@ -3,4 +3,5 @@ module Late
   end
 
   def self.step: (Integer count) -> Integer
+  def self.steps: (Float deadline) -> Integer
 end

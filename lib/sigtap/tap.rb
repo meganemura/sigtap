@@ -357,7 +357,8 @@ module Sigtap
             fiber[RESCUED] = nil
             calls.pop(WIDTH) if calls[-WIDTH].equal?(key)
           end
-          calls << key << locals.map { binding.local_variable_get(_1) } << fiber[RAISED].to_i << fiber[THROWN]
+          # In one push: an exception from outside can arrive between any two steps here.
+          calls.push(key, locals.map { binding.local_variable_get(_1) }, fiber[RAISED].to_i, fiber[THROWN])
         elsif (start = calls.rindex { _1.equal?(key) })
           fiber[RESCUED] = nil if fiber[RESCUED].equal?(key)
           # A method let go while it ran leaves its call above this one.
@@ -368,6 +369,14 @@ module Sigtap
           left = nil.equal?(result) && (fiber[RAISED].to_i > raised || !thrown.equal?(fiber[THROWN]))
           returned(key, subject, values, result, left)
         end
+      rescue Exception # rubocop:disable Lint/RescueException
+        # An exception that a timeout, another thread, or a signal sends can
+        # be raised here, in the trace's own code: at the end of a check it
+        # waited for, or between two steps above. Ruby tells no trace of a
+        # raise in a trace, and this one goes on through the watched methods
+        # as any raise does, so it is counted as one.
+        Tap.raised
+        raise
       end
       tap.enable(target: body)
       @watched[key] = tap
