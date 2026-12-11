@@ -174,6 +174,31 @@ class RunTest < Minitest::Test
     TEXT
   end
 
+  # A check leaves a value as it found it: it takes none of the program's
+  # random numbers, runs no enumerator, and asks a BasicObject nothing.
+  def test_a_check_leaves_the_values_it_looks_at_as_they_were
+    plain, = Open3.capture2(RbConfig.ruby, "use.rb", chdir: File.expand_path("fixtures/seen", __dir__))
+    out, _, status = sigtap("seen", "run", "--sample", "all", "--", RbConfig.ruby, "use.rb")
+
+    assert_equal "rand 37\nlines 3\nghost returned\nkept\n", plain
+    assert_equal <<~TEXT, out.delete_prefix(plain)
+      Seen.keep: argument note expected ::String?, given BasicObject (1 call)
+        at lib/seen.rb:17, called from use.rb:23
+      Seen.keep: argument tag expected ::String?, given BasicObject (1 call)
+        at lib/seen.rb:17, called from use.rb:23
+      Seen.keep: argument thing expected ::String, given BasicObject (1 call)
+        at lib/seen.rb:17, called from use.rb:23
+      Seen.keep: return expected ::String, given BasicObject (1 call)
+        at lib/seen.rb:17, called from use.rb:23
+      Seen.pick: argument list expected ::Array[::Integer], given Array[Integer] (1 call)
+        at lib/seen.rb:9, called from use.rb:13
+      Seen.words: return expected ::Enumerator[::String, untyped], given Array[String] (1 call)
+        at lib/seen.rb:13, called from use.rb:18
+      6 findings: 5 methods of 1 class watched in 1 process, 6 calls, each checked
+    TEXT
+    assert_equal 0, status
+  end
+
   # `ship.rb` stands beside the checked code, as a test does.
   def test_a_finding_names_the_parameter_and_the_lines_that_led_to_the_call
     out, = sigtap("chain", "run", "--", RbConfig.ruby, "ship.rb")

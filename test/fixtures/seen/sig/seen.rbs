@@ -1,0 +1,7 @@
+module Seen
+  def self.pick: (Array[Integer] list) -> Integer
+  def self.lines: (StringIO io) -> Enumerator[String, untyped]
+  def self.words: (String text) -> Enumerator[String, untyped]
+  def self.ghost: () -> BasicObject
+  def self.keep: (String thing, ?String? note, ?tag: String?) -> String
+end

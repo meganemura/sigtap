@@ -74,6 +74,35 @@ module Sigtap
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT = Array.new.freeze #: Array[Finding]
 
+    # RBS::Test's checker, with the two things it does to a value taken out.
+    # It picks the elements of a long list with `rand`, which moves the
+    # program's own random numbers on, and it runs an Enumerator to see what
+    # it yields, which uses up whatever the enumerator reads. The watched
+    # code must see neither. So a long list is looked at in even steps, which
+    # also makes two runs look at the same elements, and an Enumerator is
+    # checked by its class alone.
+    class Checker < RBS::Test::TypeCheck
+      ENUMERATOR = RBS::TypeName.parse("::Enumerator") #: RBS::TypeName
+
+      #: (Array[untyped] array) ?{ (untyped) -> void } -> untyped
+      def each_sample(array, &block)
+        return enum_for(:each_sample, array) unless block
+
+        size = array.size
+        return array.each(&block) unless size > sample_size
+
+        step = size.fdiv(sample_size)
+        sample_size.times { |turn| block.call(array[(turn * step).floor]) }
+      end
+
+      #: (untyped val, untyped type) -> bool
+      def value(val, type)
+        return RBS::Test.call(val, RBS::Test::IS_AP, ::Enumerator) if type.is_a?(RBS::Types::ClassInstance) && type.name == ENUMERATOR
+
+        super
+      end
+    end
+
     # A method that leaves by `raise` or `throw` returns nil to the trace, as
     # a method that returns nil does. A raise is told from a nil by counting:
     # Ruby tells a trace of each raise and of each rescue clause that takes
@@ -213,7 +242,7 @@ module Sigtap
       return if signatures.empty?
 
       none = [] #: Array[Module]
-      checker = RBS::Test::TypeCheck.new(
+      checker = Checker.new(
         self_class: owner, builder: @plan.builder, sample_size: COLLECTION_SAMPLE, unchecked_classes: none, instance_class: Object, class_class: Module
       )
       own = owner.instance_methods(false) + owner.private_instance_methods(false)
@@ -280,7 +309,9 @@ module Sigtap
           # A method let go while it ran leaves its call above this one.
           _, values, raised, thrown = calls.slice!(start..)
           result = tp.return_value
-          left = result.nil? && (fiber[RAISED].to_i > raised || !thrown.equal?(fiber[THROWN]))
+          # Asked of nil, never of the value: a BasicObject has no `nil?`,
+          # and a raise here would be a raise in the watched code.
+          left = nil.equal?(result) && (fiber[RAISED].to_i > raised || !thrown.equal?(fiber[THROWN]))
           returned(key, subject, values, result, left)
         end
       end
@@ -391,11 +422,11 @@ module Sigtap
         when :opt then optional << value
         when :rest then positional.concat(optional.shift(optional.size)).concat(value)
         when :keyreq then keywords[local] = value
-        when :key then keywords[local] = value unless drop_nil && value.nil?
+        when :key then keywords[local] = value unless drop_nil && nil.equal?(value)
         when :keyrest then keywords.merge!(value)
         end
       end
-      optional.pop while drop_nil && !optional.empty? && optional.last.nil?
+      optional.pop while drop_nil && !optional.empty? && nil.equal?(optional.last)
       positional.concat(optional)
       keywords.empty? ? positional : positional << keywords
     end

@@ -89,6 +89,23 @@ module Sigtap
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT: Array[Finding]
 
+    # RBS::Test's checker, with the two things it does to a value taken out.
+    # It picks the elements of a long list with `rand`, which moves the
+    # program's own random numbers on, and it runs an Enumerator to see what
+    # it yields, which uses up whatever the enumerator reads. The watched
+    # code must see neither. So a long list is looked at in even steps, which
+    # also makes two runs look at the same elements, and an Enumerator is
+    # checked by its class alone.
+    class Checker < RBS::Test::TypeCheck
+      ENUMERATOR: RBS::TypeName
+
+      # : (Array[untyped] array) ?{ (untyped) -> void } -> untyped
+      def each_sample: (Array[untyped] array) ?{ (untyped) -> void } -> untyped
+
+      # : (untyped val, untyped type) -> bool
+      def value: (untyped val, untyped type) -> bool
+    end
+
     # A method that leaves by `raise` or `throw` returns nil to the trace, as
     # a method that returns nil does. A raise is told from a nil by counting:
     # Ruby tells a trace of each raise and of each rescue clause that takes

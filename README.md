@@ -146,6 +146,7 @@ A `not watched:` line with a name and an error is something that went wrong whil
 - **A process that ends with `exit!`, or that a KILL ends, writes nothing.** A process that a TERM or an interrupt ends writes what it saw as it ends.
 - **A TERM for the whole process group reaches the command twice:** once from its sender, and once from sigtap, which passes on the one it got. GNU `timeout` signals the group, and signals only sigtap with `--foreground`.
 - **An exception from outside waits for a check to end.** A timeout, a `Thread#raise`, or a signal that arrives while sigtap checks a call is raised when the check is done, at the return of that call. A check is short, and the exception is never lost.
+- **A long list is checked at 100 of its elements, and an Enumerator by its class.** sigtap looks at a list of more than 100 elements in even steps, so a wrong element between two steps is not seen. It never runs an Enumerator to see what it yields, because that would use up what the enumerator reads: `Enumerator[String]` is checked as "an Enumerator".
 - sigtap calls RBS::Test's type checker, which is not a public API, so it allows one major version of rbs.
 
 ## What it costs
