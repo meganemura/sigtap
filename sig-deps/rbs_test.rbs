@@ -6,6 +6,7 @@ module RBS
 
     class TypeCheck
       attr_reader sample_size: Integer
+      attr_reader builder: RBS::DefinitionBuilder
     end
   end
 end

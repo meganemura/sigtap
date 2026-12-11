@@ -99,6 +99,9 @@ module Sigtap
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR: RBS::TypeName
 
+      # : (**untyped) -> void
+      def initialize: (**untyped) -> void
+
       # : (Array[untyped] array) ?{ (untyped) -> void } -> untyped
       def each_sample: (Array[untyped] array) ?{ (untyped) -> void } -> untyped
 

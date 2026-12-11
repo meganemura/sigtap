@@ -84,6 +84,16 @@ module Sigtap
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR = RBS::TypeName.parse("::Enumerator") #: RBS::TypeName
 
+      #: (**untyped) -> void
+      def initialize(**)
+        super
+        # By the type itself: a type in a signature is one object for as long as the process runs.
+        @classes = {} #: Hash[untyped, Module]
+        @aliases = {} #: Hash[untyped, untyped]
+        @classes.compare_by_identity
+        @aliases.compare_by_identity
+      end
+
       #: (Array[untyped] array) ?{ (untyped) -> void } -> untyped
       def each_sample(array, &block)
         return enum_for(:each_sample, array) unless block
@@ -99,7 +109,18 @@ module Sigtap
       def value(val, type)
         case type
         when RBS::Types::ClassInstance
-          return RBS::Test.call(val, RBS::Test::IS_AP, ::Enumerator) if type.name == ENUMERATOR
+          # RBS::Test finds the class by its name and reads the class's type
+          # parameters from the signatures on every look at a value, which
+          # was most of the time of a check. A type in a signature names
+          # the same class for as long as the process runs.
+          klass = @classes[type] || (@classes[type] = get_class(type.name) or return false)
+          return false unless RBS::Test.call(val, RBS::Test::IS_AP, klass)
+
+          args = type.args
+          return true if args.empty? || klass.equal?(::Enumerator)
+          return each_sample(val).all? { |element| value(element, args[0]) } if klass.equal?(::Array) && args.size == 1
+        when RBS::Types::Alias
+          return value(val, @aliases[type] ||= builder.expand_alias2(type.name.absolute!, type.args))
         when RBS::Types::Record
           return RBS::Test.call(val, RBS::Test::IS_AP, ::Hash) && type.fields.all? { |key, field| field(val, key, field) }
         end
