@@ -5,13 +5,13 @@ Context for agents that work in this repository.
 ## What this is
 
 sigtap checks real calls against a project's RBS signatures while the code runs to its end.
-It sets a TracePoint on each method that has a signature, checks what the trace saw with RBS::Test's type checker, records each break and never raises, reports each break once, and samples: it checks a call only when its shape is new for the method, and counts a call that repeats a shape with what that shape broke.
+It sets a TracePoint on each method that has a signature, checks what the trace saw with RBS::Test's type checker, records each break and never raises, reports each break once, and samples: it checks a call only when its shape is new for the method or has broken the signature before, and lets a method go after many calls in a row that repeat a shape.
 
 ## Layout
 
 - `lib/sigtap/setup.rb` is loaded with `-r` into every Ruby process of a watched command. It requires nothing until the first class body of the project ends, because the process may not have reached `Bundler.setup` yet.
 - `lib/sigtap/tap.rb` sets the traces and is the one file that touches RBS::Test, whose type checker and call record are not a public API. `defaults.rb` reads which optional parameters have a default that is never nil.
-- `lib/sigtap/sampling.rb` decides which calls are checked. `shape.rb` turns a value into the classes a report and a sample speak of.
+- `lib/sigtap/sampling.rb` decides which calls are checked. `shape.rb` turns a value into the classes a report speaks of, and into what a sample tells calls apart by.
 - `lib/sigtap/narrowing.rb` keeps, for `--narrow`, which types of an optional or a union no call has used yet.
 - `lib/sigtap/untyped.rb` keeps, for `--untyped`, the shapes the calls gave where a signature says `untyped`.
 - `lib/sigtap/ledger.rb` is what one process saw, written as one file when the process ends. `report.rb` is the union of the files of a run.

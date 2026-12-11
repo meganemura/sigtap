@@ -113,7 +113,7 @@ class RunTest < Minitest::Test
       entries.first
     )
     assert_equal(
-      { "summary" => { "findings" => 4, "processes" => 1, "classes" => 2, "methods" => 7, "not_watched" => 0, "calls" => 13, "checks" => 9, "released" => 0 } },
+      { "summary" => { "findings" => 4, "processes" => 1, "classes" => 2, "methods" => 7, "not_watched" => 0, "calls" => 13, "shapes" => 9, "checks" => 11, "released" => 0 } },
       entries.last
     )
   end
@@ -185,7 +185,7 @@ class RunTest < Minitest::Test
         at lib/chain.rb:6, called from ship.rb:7, ship.rb:8
       Chain.weigh: argument parcel expected ::String, given Array[Integer] (2 calls)
         at lib/chain.rb:8, called from lib/chain.rb:6, entered from ship.rb:7, ship.rb:8
-      3 findings: 3 methods of 1 class watched in 1 process, 5 calls in 3 shapes
+      3 findings: 3 methods of 1 class watched in 1 process, 5 calls, each checked
     TEXT
   end
 
@@ -207,7 +207,7 @@ class RunTest < Minitest::Test
       narrow: Depot.find: argument note is ::String?, no call gave ::String (4 calls) at lib/depot.rb:5
       narrow: Depot.find: return is ::String?, no call returned nil (4 calls) at lib/depot.rb:5
       narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more did not return) at lib/depot.rb:19
-      0 findings: 5 methods of 1 class watched in 1 process, 14 calls in 10 shapes
+      0 findings: 5 methods of 1 class watched in 1 process, 14 calls in 11 shapes
     TEXT
     assert_equal 0, status
   end
@@ -220,7 +220,7 @@ class RunTest < Minitest::Test
     assert_equal <<~TEXT, out
       untyped: Depot.store: argument note, calls gave String, nil (4 calls) at lib/depot.rb:25
       untyped: Depot.store: return, calls returned Integer, String (3 calls) at lib/depot.rb:25
-      0 findings: 5 methods of 1 class watched in 1 process, 14 calls in 10 shapes
+      0 findings: 5 methods of 1 class watched in 1 process, 14 calls in 11 shapes
     TEXT
     assert_equal 0, status
   end
@@ -246,8 +246,8 @@ class RunTest < Minitest::Test
   def test_a_method_with_an_untyped_place_is_let_go_like_any_other
     out, = sigtap("depot", "run", "--untyped", "--sample", "shapes:1", "--", RbConfig.ruby, "lib/depot.rb")
 
-    assert_includes out, "untyped: Depot.store: argument note, calls gave String, nil (3 calls)"
-    assert_includes out, "untyped: Depot.store: return, calls returned Integer, String (3 calls)"
+    assert_includes out, "untyped: Depot.store: argument note, calls gave String, nil (3 calls before it was let go)"
+    assert_includes out, "untyped: Depot.store: return, calls returned Integer, String (3 calls before it was let go)"
     assert_includes out, "let go"
   end
 
@@ -258,11 +258,28 @@ class RunTest < Minitest::Test
     assert_includes out, "narrow: Depot.find: return is ::String?, no call returned nil (5 calls)"
   end
 
-  def test_a_method_with_a_type_no_call_used_is_not_let_go
+  # Holding on to `find` until a call used every type would hold on to it for good.
+  def test_a_method_with_a_type_no_call_used_is_let_go_and_its_line_says_so
     out, = sigtap("depot", "run", "--narrow", "--sample", "shapes:2", "--", RbConfig.ruby, "lib/depot.rb", env: { "VISITS" => "9" })
 
-    assert_includes out, "narrow: Depot.find: return is ::String?, no call returned nil (10 calls)"
-    refute_includes out, "let go"
+    assert_includes out, "narrow: Depot.find: return is ::String?, no call returned nil (3 calls before it was let go)"
+    assert_includes out, "1 method let go (later calls of it were not seen)"
+  end
+
+  # A Symbol counts by its name, so the order that is not in the signature is
+  # found after one that is. A number counts by its class, and the call that
+  # repeats a broken shape with a count the signature takes is not counted.
+  def test_a_signature_that_lists_values_is_checked_by_value
+    out, _, status = sigtap("pick", "run", "--", RbConfig.ruby, "lib/pick.rb")
+
+    assert_equal <<~TEXT, out
+      Pick.go: argument order expected :rule | :rotate, given Symbol (1 call)
+        at lib/pick.rb:6, called from lib/pick.rb:12
+      Pick.take: argument count expected 1 | 2, given Integer (2 calls)
+        at lib/pick.rb:8, called from lib/pick.rb:14, lib/pick.rb:16
+      2 findings: 2 methods of 1 class watched in 1 process, 6 calls in 3 shapes
+    TEXT
+    assert_equal 0, status
   end
 
   def test_without_narrow_or_untyped_there_is_no_such_line

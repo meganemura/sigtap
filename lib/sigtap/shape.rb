@@ -27,6 +27,19 @@ module Sigtap
       end
     end
 
+    # What sampling tells two calls apart by. A signature often lists the
+    # symbols it takes (`:asc | :desc`) or says `true`, and then two values
+    # of one class differ in whether they keep it, so a Symbol and a boolean
+    # stand for themselves. A program has few of them, where it has no end of
+    # strings and numbers. This is kept in memory only: a report gets `of`.
+    #: (untyped value) -> (String | Symbol | bool)
+    def self.sampled(value)
+      case value
+      when Symbol, true, false then value
+      else of(value)
+      end
+    end
+
     #: (Array[untyped] values, Integer depth) -> String
     def self.union(values, depth) = values.map { of(_1, depth) }.uniq.join(" | ")
 

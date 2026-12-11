@@ -6,21 +6,24 @@ module Sigtap
   # than the call it checks, and most calls of a method repeat a shape the
   # method has already been checked with.
   module Sampling
-    # Never lets a method go: which breaks a run reports must not depend on
-    # the order its calls came in, and a test suite shuffles that order.
-    DEFAULT = "shapes"
+    # A method is let go only after many calls in a row that told nothing
+    # new. With a small number, which breaks a run reported depended on the
+    # order of its calls, and a test suite shuffles that order. With none, a
+    # suite that calls one method a hundred million times took seven times
+    # as long as it does unwatched.
+    DEFAULT = "shapes:10000"
 
-    # `again` is what the check of this shape found when the shape was new,
-    # so a call that repeats a broken shape is counted with it.
+    # `fresh` says the shape is new for the method, which is what a report counts as a shape.
     Verdict = Data.define(
       :check,   #: bool
       :release, #: bool
-      :again    #: Array[Finding]
+      :fresh    #: bool
     )
-    NONE = Array.new.freeze #: Array[Finding]
-    CHECK = Verdict.new(check: true, release: false, again: NONE).freeze #: Verdict
-    PASS = Verdict.new(check: false, release: false, again: NONE).freeze #: Verdict
-    LAST_PASS = Verdict.new(check: false, release: true, again: NONE).freeze #: Verdict
+    NEW = Verdict.new(check: true, release: false, fresh: true).freeze #: Verdict
+    AGAIN = Verdict.new(check: true, release: false, fresh: false).freeze #: Verdict
+    LAST_AGAIN = Verdict.new(check: true, release: true, fresh: false).freeze #: Verdict
+    PASS = Verdict.new(check: false, release: false, fresh: false).freeze #: Verdict
+    LAST_PASS = Verdict.new(check: false, release: true, fresh: false).freeze #: Verdict
 
     # `all` checks every call. `shapes` checks a call only when its shape is
     # new for the method. `shapes:N` also lets the method go after N calls in
@@ -36,10 +39,10 @@ module Sigtap
 
     class All
       #: (untyped key, untyped shape) -> Verdict
-      def see(key, shape) = CHECK
+      def see(key, shape) = AGAIN
 
-      #: (untyped key, untyped shape, Array[Finding] findings) -> void
-      def broke(key, shape, findings) = nil
+      #: (untyped key, untyped shape) -> void
+      def broke(key, shape) = nil
     end
 
     class NewShapes
@@ -47,28 +50,33 @@ module Sigtap
       #: (quiet: Integer) -> void
       def initialize(quiet:)
         @quiet = quiet
-        @seen = {} #: Hash[untyped, Hash[untyped, Verdict]]
+        @seen = {} #: Hash[untyped, Hash[untyped, bool]]
         @run = Hash.new(0) #: Hash[untyped, Integer]
       end
 
       #: (untyped key, untyped shape) -> Verdict
       def see(key, shape)
         shapes = (@seen[key] ||= Hash.new)
-        known = shapes[shape]
-        unless known
-          shapes[shape] = PASS
+        unless shapes.key?(shape)
+          shapes[shape] = false
           @run[key] = 0
-          return CHECK
+          return NEW
         end
-        return LAST_PASS if @quiet.positive? && (@run[key] += 1) == @quiet
-
-        known
+        last = @quiet.positive? && (@run[key] += 1) == @quiet
+        if shapes[shape]
+          last ? LAST_AGAIN : AGAIN
+        else
+          last ? LAST_PASS : PASS
+        end
       end
 
-      # Remembers what a new shape broke, for the calls that repeat it.
-      #: (untyped key, untyped shape, Array[Finding] findings) -> void
-      def broke(key, shape, findings)
-        (@seen[key] ||= Hash.new)[shape] = Verdict.new(check: false, release: false, again: findings)
+      # A shape that broke a signature is checked on every call from then on.
+      # A shape is classes, and a type can tell two values of one class apart
+      # (`:asc | :desc`), so a call that repeats the shape may keep the
+      # signature: only its own check says whether it counts.
+      #: (untyped key, untyped shape) -> void
+      def broke(key, shape)
+        (@seen[key] ||= Hash.new)[shape] = true
       end
     end
   end

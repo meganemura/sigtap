@@ -190,7 +190,15 @@ module Sigtap
     #: () -> Hash[String, Integer]
     def totals
       { "findings" => rows.size, "processes" => processes, "classes" => classes, "methods" => watched.size, "not_watched" => unwatched.size,
-        "calls" => counts["calls"], "checks" => counts["checks"], "released" => released.size }
+        "calls" => counts["calls"], "shapes" => counts["shapes"], "checks" => counts["checks"], "released" => released.size }
+    end
+
+    # How many calls a line speaks of. Sampling may have let the method go,
+    # and then the number stops there: a reader must not take it for all the
+    # calls the run made.
+    #: (String method, Integer calls, ?String more) -> String
+    def calls_of(method, calls, more = "")
+      "#{calls} #{calls == 1 ? "call" : "calls"}#{more}#{" before it was let go" if released.include?(method)}"
     end
 
     # Classes with a watched method. A module that only holds other classes is not one.
@@ -206,7 +214,7 @@ module Sigtap
       places << "at #{row.at}" if row.at
       places << "called from #{row.from.join(", ")}" unless row.from.empty?
       places << "entered from #{row.entered.join(", ")}" unless row.entered.empty?
-      head = "#{row.method}: #{[row.kind, row.name].compact.join(" ")} expected #{row.expected}#{given} (#{row.count} #{row.count == 1 ? "call" : "calls"})"
+      head = "#{row.method}: #{[row.kind, row.name].compact.join(" ")} expected #{row.expected}#{given} (#{calls_of(row.method, row.count)})"
       places.empty? ? [head] : [head, "  #{places.join(", ")}"]
     end
 
@@ -217,14 +225,14 @@ module Sigtap
       verb = narrow.where == "return" ? "returned" : "gave"
       left = narrow.left.positive? ? ", #{narrow.left} more did not return" : ""
       "narrow: #{narrow.method}: #{narrow.where} is #{narrow.declared}, no call #{verb} #{narrow.unseen.join(", ")} " \
-        "(#{narrow.calls} #{narrow.calls == 1 ? "call" : "calls"}#{left})#{" at #{narrow.at}" if narrow.at}"
+        "(#{calls_of(narrow.method, narrow.calls, left)})#{" at #{narrow.at}" if narrow.at}"
     end
 
     #: (UntypedPlace place) -> String
     def untyped_line(place)
       verb = place.where == "return" ? "returned" : "gave"
       "untyped: #{place.method}: #{place.where}, calls #{verb} #{place.given.join(", ")} " \
-        "(#{place.calls} #{place.calls == 1 ? "call" : "calls"})#{" at #{place.at}" if place.at}"
+        "(#{calls_of(place.method, place.calls)})#{" at #{place.at}" if place.at}"
     end
 
     #: () -> String
@@ -237,15 +245,17 @@ module Sigtap
 
     # Every call is seen, and a call is checked in full when its shape is new
     # for the method. "467 of 31,570 calls checked" read as a run that had
-    # looked at little, so the line says calls and shapes.
+    # looked at little, so the line says calls and shapes. A shape that broke
+    # a signature is checked again on each call, so the checks can be more
+    # than the shapes, and the line counts the shapes.
     #: () -> String
     def seen
       calls = counts["calls"]
-      checks = counts["checks"]
+      shapes = counts["shapes"]
       text = "#{calls} #{calls == 1 ? "call" : "calls"}"
       return text if calls.zero?
 
-      checks == calls ? "#{text}, each checked" : "#{text} in #{checks} #{checks == 1 ? "shape" : "shapes"}"
+      counts["checks"] == calls ? "#{text}, each checked" : "#{text} in #{shapes} #{shapes == 1 ? "shape" : "shapes"}"
     end
 
     # The number of calls counts no call of a method after sampling let it go,

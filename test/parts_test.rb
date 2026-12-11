@@ -15,6 +15,11 @@ class PartsTest < Minitest::Test
     assert_equal "(anonymous class)", Sigtap::Shape.of(Class.new.new)
   end
 
+  def test_sampling_tells_symbols_and_booleans_apart_by_value_and_the_rest_by_class
+    assert_equal [:asc, :desc, true, false], [:asc, :desc, true, false].map { Sigtap::Shape.sampled(_1) }
+    assert_equal %w[String Integer nil Array[Symbol]], ["a", 1, nil, [:asc]].map { Sigtap::Shape.sampled(_1) }
+  end
+
   def test_an_empty_collection_names_no_element
     assert_equal "Array", Sigtap::Shape.of([])
     assert_equal "Hash", Sigtap::Shape.of({})
@@ -52,21 +57,37 @@ class PartsTest < Minitest::Test
     assert_equal [false, false, false, false, true, false], verdicts.map(&:release)
   end
 
-  def test_the_default_never_lets_go
+  def test_the_default_lets_a_method_go_only_after_ten_thousand_quiet_calls
     sampling = Sigtap::Sampling.parse(Sigtap::Sampling::DEFAULT)
+    sampling.see(:method, :a)
+    verdicts = Array.new(10_000) { sampling.see(:method, :a) }
 
-    assert(Array.new(50) { sampling.see(:method, :a) }.none?(&:release))
+    assert(verdicts[0...-1].none?(&:release))
+    assert verdicts.last.release
   end
 
-  def test_a_call_that_repeats_a_broken_shape_is_counted_with_what_the_shape_broke
+  def test_shapes_with_no_number_never_lets_go
     sampling = Sigtap::Sampling.parse("shapes")
-    finding = Sigtap::Finding.new(method: "M#m", kind: "return", name: nil, expected: "::String", given: "nil", at: nil)
+
+    assert(Array.new(20_000) { sampling.see(:method, :a) }.none?(&:release))
+  end
+
+  def test_only_the_first_call_of_a_shape_is_new
+    sampling = Sigtap::Sampling.parse("shapes")
+
+    assert_equal [true, false, true, false], %i[a a b a].map { sampling.see(:method, _1).fresh }
+    assert_equal [false, false], Array.new(2) { Sigtap::Sampling.parse("all").see(:method, :a).fresh }
+  end
+
+  def test_a_shape_that_broke_is_checked_on_every_call_and_the_others_once
+    sampling = Sigtap::Sampling.parse("shapes:3")
 
     assert sampling.see(:method, :a).check
-    sampling.broke(:method, :a, [finding])
-    sampling.see(:method, :b)
+    sampling.broke(:method, :a)
+    verdicts = %i[b a b a].map { sampling.see(:method, _1) }
 
-    assert_equal [[finding], [], [finding]], %i[a b a].map { sampling.see(:method, _1).again }
+    assert_equal [true, true, false, true], verdicts.map(&:check)
+    assert_equal [false, false, false, true], verdicts.map(&:release)
   end
 
   def test_a_ledger_asks_only_the_first_calls_of_a_finding_where_they_came_from

@@ -45,10 +45,6 @@ module Sigtap
     # : (untyped key, String label, String? at, Array[RBS::MethodType] method_types, Array[[Symbol, Symbol]] parameters) -> bool
     def add: (untyped key, String label, String? at, Array[RBS::MethodType] method_types, Array[[ Symbol, Symbol ]] parameters) -> bool
 
-    # True while calls of the method can still tell something new.
-    # : (untyped key) -> bool
-    def pending?: (untyped key) -> bool
-
     # Takes one call. `early` says it ended in a raise or a throw. The block
     # says whether a value is of a type.
     # : (untyped key, Array[untyped] values, untyped result, bool early) { (untyped, untyped) -> boolish } -> void

@@ -56,6 +56,11 @@ module Sigtap
     # Where sigtap's own files are: a frame from there is no caller of the watched code.
     HERE = "#{__dir__}/" #: String
     POSITIONAL = %i[req opt rest].freeze #: Array[Symbol]
+    # Stands where a return value would in the shape of a call that left by a
+    # raise or a throw. No value a method returns is equal to it.
+    LEFT = Object.new.freeze #: Object
+    # What a call that kept its signature broke. Most checks end here, so they share one array.
+    KEPT = Array.new.freeze #: Array[Finding]
 
     # A method that leaves by `raise` or `throw` returns nil to the trace, as
     # a method that returns nil does. A raise is told from a nil by counting:
@@ -305,20 +310,20 @@ module Sigtap
       fiber = Thread.current
       fiber[BUSY] = true
       @ledger.count(:calls)
-      given = values.map { Shape.of(_1) }
-      returned = early ? nil : Shape.of(result)
-      shape = [given, returned || :early]
+      shape = [values.map { Shape.sampled(_1) }, early ? LEFT : Shape.sampled(result)]
       verdict = @lock.synchronize { @sampling.see(key, shape) }
-      found = verdict.check ? check(subject, values, result, early) : verdict.again
-      unless found.empty?
-        @lock.synchronize { @sampling.broke(key, shape, found) } if verdict.check
-        site = nil #: [String?, String?]?
-        found.each { |finding| @ledger.add(finding) { site ||= call_site } }
+      @ledger.count(:shapes) if verdict.fresh
+      if verdict.check
+        found = check(subject, values, result, early)
+        unless found.empty?
+          @lock.synchronize { @sampling.broke(key, shape) } if verdict.fresh
+          site = nil #: [String?, String?]?
+          found.each { |finding| @ledger.add(finding) { site ||= call_site } }
+        end
       end
       @narrowing&.see(key, values, result, early) { |value, type| subject.checker.value(value, type) }
-      @untyped&.see(key, given, returned)
-      # A method stays watched while its calls can still use a type no call has used.
-      if verdict.release && !@narrowing&.pending?(key)
+      @untyped&.see(key, values.map { Shape.of(_1) }, early ? nil : Shape.of(result))
+      if verdict.release
         @watched[key]&.disable
         @ledger.released(subject.label)
       end
@@ -337,7 +342,7 @@ module Sigtap
         # Whether the caller gave a block is not seen, so a call passes when it passes either way.
         [true, false].each do |block_given|
           found = errors_of(subject, arguments, result, early, block_given)
-          return Sampling::NONE if found.empty?
+          return KEPT if found.empty?
 
           # Of the readings that fail, the one that fails least is the likeliest call.
           errors = found if errors.empty? || found.size < errors.size

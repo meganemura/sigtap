@@ -68,6 +68,13 @@ module Sigtap
 
     POSITIONAL: Array[Symbol]
 
+    # Stands where a return value would in the shape of a call that left by a
+    # raise or a throw. No value a method returns is equal to it.
+    LEFT: Object
+
+    # What a call that kept its signature broke. Most checks end here, so they share one array.
+    KEPT: Array[Finding]
+
     # A method that leaves by `raise` or `throw` returns nil to the trace, as
     # a method that returns nil does. A raise is told from a nil by counting:
     # Ruby tells a trace of each raise and of each rescue clause that takes

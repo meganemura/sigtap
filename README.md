@@ -7,7 +7,7 @@ rbs comes with a runtime checker, [RBS::Test](https://github.com/ruby/rbs/blob/m
 - **It never stops the code.** RBS::Test raises at the first call that breaks a signature. sigtap records the break and lets the call return, so one run shows every break.
 - **It adds nothing the code can see.** RBS::Test wraps each method in a method of the same name, which puts a frame on the stack. sigtap sets a TracePoint on the method instead. Code that reads its caller sees what it always sees.
 - **It reports each break once.** Calls that break the same expectation of the same method are one line, with the shapes that broke it and never a value.
-- **It checks each shape once.** A check costs far more than the call it checks. sigtap checks a call only when its shape (the classes of its arguments and of what it returned) is new for the method. A call that repeats a shape is counted with what that shape broke, so a report does not depend on the order the calls came in.
+- **It checks each shape once.** A check costs far more than the call it checks. sigtap checks a call in full only when its shape is new for the method: the classes of its arguments and of what it returned, and the value itself for a Symbol, `true`, and `false`, because signatures list those (`:asc | :desc`). A shape that broke a signature is checked again on each call, so the number on a finding counts the calls that broke it and no other.
 
 It reads the signature folders, the checked folders, and the libraries from the project's `Steepfile`, so there is nothing to configure in a project that already runs Steep.
 
@@ -46,7 +46,7 @@ sigtap watches every Ruby process the command starts, and adds up what each one 
 ## Commands
 
 - `sigtap run [options] -- COMMAND...` runs COMMAND with watching on and prints the report.
-  - `--sample POLICY`: `shapes`, the default, checks a call only when its shape is new for the method. `shapes:N` also takes the trace off a method after N calls in a row that repeat a shape: the run is faster, and a break that comes later is not seen. `all` checks every call.
+  - `--sample POLICY`: `shapes:N` checks a call only when its shape is new for the method, and takes the trace off a method after N calls in a row that repeat a shape: a break that comes later is not seen. The default is `shapes:10000`. `shapes` never takes a trace off, and a run that calls one method millions of times pays for each call (see [What it costs](#what-it-costs)). `all` checks every call.
   - `--skip NAMES`: classes and methods to leave alone, separated by commas: `Shop::Cart,Shop::Cart#add,Shop::Pricing.discount`.
   - `--narrow`: also list the types a signature allows and no call used. See below.
   - `--untyped`: also list where a signature says `untyped`, with the shapes the calls gave there. See below.
@@ -71,7 +71,7 @@ narrow: Depot.fetch: return is ::String?, no call returned nil (1 call, 1 more d
 
 A line says what the calls of this run did, and not what the code can do: a path no call took may still give the type. So a line is evidence, and the reader decides: a narrower signature, or a test that was never written. It is not a finding, and `--fail` does not count it. A union that is there on purpose has a line too: a parameter typed `IO | StringIO`, so that a test can capture the output, has one as long as no test passes an `IO`.
 
-sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as not used only when no process of the run used it. A call that ended in a raise returned nothing: it is not counted for the return value, and the line says how many such calls there were. Under `--sample shapes:N`, a method with such a line is not let go, so its number of calls is the whole run's.
+sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is an optional (`T?`) or a union. A type counts as not used only when no process of the run used it. A call that ended in a raise returned nothing: it is not counted for the return value, and the line says how many such calls there were. A method that sampling let go has `before it was let go` after its number of calls: the line says nothing of the calls after that.
 
 ## Signatures that say `untyped`
 
@@ -86,7 +86,7 @@ untyped: Depot.store: return, calls returned Integer, String (3 calls) at lib/de
 
 A line is evidence for writing a real type, and the reader decides which one: the calls of this run may not show every shape the code takes. It is not a finding: `--fail` and the last line do not count it. The JSON row is `{"untyped": {"method", "where", "given", "calls", "at"}}`.
 
-sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is `untyped` itself. `untyped` inside another type (`Array[untyped]`, `untyped?`) is not listed. A line names at most 6 shapes, and ends with `...` when the calls gave more. A call that ended in a raise returned nothing, so it is not counted for the return value. `--untyped` does not change sampling: a method that `--sample shapes:N` lets go keeps the shapes it had.
+sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is `untyped` itself. `untyped` inside another type (`Array[untyped]`, `untyped?`) is not listed. A line names at most 6 shapes, and ends with `...` when the calls gave more. A call that ended in a raise returned nothing, so it is not counted for the return value. `--untyped` does not change sampling: a method that sampling lets go keeps the shapes it had, and its line says `before it was let go`.
 
 ## What is watched
 
@@ -122,8 +122,8 @@ A `not watched:` line with a name and an error is something that went wrong whil
 - **A block is not seen.** sigtap checks the arguments and the return value of a call, and not what the method yields or what the block returns.
 - **A nil in an optional parameter may be the default.** A trace sees a parameter after its default is in. When the default is written as a value that is never nil (`loud: false`), a nil there is the caller's and is checked. Otherwise (`greeting = nil`, `limit = default_limit`) a nil is taken as "not given".
 - **A nil after a throw is not checked.** A method that leaves by `raise` or `throw` returns nil to a trace. sigtap counts each raise and each rescue clause that takes one, so it tells a raise that ends the call from a nil the method returned after a rescue of its own. Ruby tells a trace nothing of a `throw` or a `catch`: when a throw happened while the method ran and it returned nil, sigtap checks its arguments only. The same holds after a raise that C code took with no rescue clause, or that an `ensure` ended with a `return`.
-- **A shape is classes, and a type can say more.** Two calls with the same classes are one shape, and sigtap checks the first. A type that tells values of one class apart (`:asc | :desc`, a tuple, a record) is checked with that first value only. `--sample all` checks every call.
-- **`--sample shapes:N` can miss a break.** A method that is let go is not seen again in that process, so which breaks the report holds depends on the order of the calls. The last line of the report says how many methods were let go.
+- **A shape is classes, and a type can say more.** Two calls with the same classes are one shape, and sigtap checks the first. A Symbol, `true`, and `false` count by value, so `:asc | :desc` is checked for each symbol that arrives. A type that tells other values of one class apart (`1 | 2`, a tuple, a record) is checked with the first value only, as long as that value keeps the signature: a break by a later value of the same classes is not seen, so which of those breaks a report holds depends on the order of the calls. `--sample all` checks every call.
+- **Sampling can miss a break.** A method is let go after 10,000 calls in a row that repeat a shape, and is not seen again in that process: a break that comes later is not in the report, and a number of calls stops there. The last line of the report says how many methods were let go, and each line of such a method says `before it was let go`. `--sample shapes` never lets a method go.
 - **A process that ends with `exit!`, or is killed, writes nothing.**
 - sigtap calls RBS::Test's type checker, which is not a public API, so it allows one major version of rbs.
 
@@ -141,7 +141,7 @@ No test fails under sigtap that passes without it. The RBS::Test column is RBS::
 
 The policy sets the price. One more run of two of the suites under each policy, on Ruby 3.4:
 
-| Suite | `shapes:100` | `shapes` (the default) | `all` |
+| Suite | `shapes:100` | `shapes` | `all` |
 | --- | --- | --- | --- |
 | branchout | 50 s, 25 findings | 60 s, 27 findings | 202 s, 27 findings |
 | nukadoko, Ruby engine | 79 s, 17 findings | 97 s, 17 findings | 182 s, 17 findings |

@@ -5,30 +5,34 @@ module Sigtap
   # than the call it checks, and most calls of a method repeat a shape the
   # method has already been checked with.
   module Sampling
-    # Never lets a method go: which breaks a run reports must not depend on
-    # the order its calls came in, and a test suite shuffles that order.
+    # A method is let go only after many calls in a row that told nothing
+    # new. With a small number, which breaks a run reported depended on the
+    # order of its calls, and a test suite shuffles that order. With none, a
+    # suite that calls one method a hundred million times took seven times
+    # as long as it does unwatched.
     DEFAULT: ::String
 
-    # `again` is what the check of this shape found when the shape was new,
-    # so a call that repeats a broken shape is counted with it.
+    # `fresh` says the shape is new for the method, which is what a report counts as a shape.
     class Verdict < Data
       attr_reader check(): bool
 
       attr_reader release(): bool
 
-      attr_reader again(): Array[Finding]
+      attr_reader fresh(): bool
 
-      def self.new: (bool check, bool release, Array[Finding] again) -> instance
-                  | (check: bool, release: bool, again: Array[Finding]) -> instance
+      def self.new: (bool check, bool release, bool fresh) -> instance
+                  | (check: bool, release: bool, fresh: bool) -> instance
 
-      def self.members: () -> [ :check, :release, :again ]
+      def self.members: () -> [ :check, :release, :fresh ]
 
-      def members: () -> [ :check, :release, :again ]
+      def members: () -> [ :check, :release, :fresh ]
     end
 
-    NONE: Array[Finding]
+    NEW: Verdict
 
-    CHECK: Verdict
+    AGAIN: Verdict
+
+    LAST_AGAIN: Verdict
 
     PASS: Verdict
 
@@ -44,8 +48,8 @@ module Sigtap
       # : (untyped key, untyped shape) -> Verdict
       def see: (untyped key, untyped shape) -> Verdict
 
-      # : (untyped key, untyped shape, Array[Finding] findings) -> void
-      def broke: (untyped key, untyped shape, Array[Finding] findings) -> void
+      # : (untyped key, untyped shape) -> void
+      def broke: (untyped key, untyped shape) -> void
     end
 
     class NewShapes
@@ -56,9 +60,12 @@ module Sigtap
       # : (untyped key, untyped shape) -> Verdict
       def see: (untyped key, untyped shape) -> Verdict
 
-      # Remembers what a new shape broke, for the calls that repeat it.
-      # : (untyped key, untyped shape, Array[Finding] findings) -> void
-      def broke: (untyped key, untyped shape, Array[Finding] findings) -> void
+      # A shape that broke a signature is checked on every call from then on.
+      # A shape is classes, and a type can tell two values of one class apart
+      # (`:asc | :desc`), so a call that repeats the shape may keep the
+      # signature: only its own check says whether it counts.
+      # : (untyped key, untyped shape) -> void
+      def broke: (untyped key, untyped shape) -> void
     end
   end
 end

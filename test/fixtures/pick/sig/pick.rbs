@@ -1,0 +1,4 @@
+module Pick
+  def self.go: (:rule | :rotate order) -> String
+  def self.take: (1 | 2 count) -> Integer
+end

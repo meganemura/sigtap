@@ -49,10 +49,6 @@ module Sigtap
       !slots.empty?
     end
 
-    # True while calls of the method can still tell something new.
-    #: (untyped key) -> bool
-    def pending?(key) = @watches[key]&.slots&.any? { !_1.unseen.empty? } || false
-
     # Takes one call. `early` says it ended in a raise or a throw. The block
     # says whether a value is of a type.
     #: (untyped key, Array[untyped] values, untyped result, bool early) { (untyped, untyped) -> boolish } -> void
