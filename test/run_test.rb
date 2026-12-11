@@ -180,21 +180,21 @@ class RunTest < Minitest::Test
     plain, = Open3.capture2(RbConfig.ruby, "use.rb", chdir: File.expand_path("fixtures/seen", __dir__))
     out, _, status = sigtap("seen", "run", "--sample", "all", "--", RbConfig.ruby, "use.rb")
 
-    assert_equal "rand 37\nlines 3\nghost returned\nkept\n", plain
+    assert_equal "rand 37\nlines 3\nghost returned\nkept\nlate not loaded\ncounts 0\n", plain
     assert_equal <<~TEXT, out.delete_prefix(plain)
       Seen.keep: argument note expected ::String?, given BasicObject (1 call)
-        at lib/seen.rb:17, called from use.rb:23
+        at lib/seen.rb:19, called from use.rb:23
       Seen.keep: argument tag expected ::String?, given BasicObject (1 call)
-        at lib/seen.rb:17, called from use.rb:23
+        at lib/seen.rb:19, called from use.rb:23
       Seen.keep: argument thing expected ::String, given BasicObject (1 call)
-        at lib/seen.rb:17, called from use.rb:23
+        at lib/seen.rb:19, called from use.rb:23
       Seen.keep: return expected ::String, given BasicObject (1 call)
-        at lib/seen.rb:17, called from use.rb:23
+        at lib/seen.rb:19, called from use.rb:23
       Seen.pick: argument list expected ::Array[::Integer], given Array[Integer] (1 call)
-        at lib/seen.rb:9, called from use.rb:13
+        at lib/seen.rb:11, called from use.rb:13
       Seen.words: return expected ::Enumerator[::String, untyped], given Array[String] (1 call)
-        at lib/seen.rb:13, called from use.rb:18
-      6 findings: 5 methods of 1 class watched in 1 process, 6 calls, each checked
+        at lib/seen.rb:15, called from use.rb:18
+      6 findings: 7 methods of 1 class watched in 1 process, 8 calls, each checked
     TEXT
     assert_equal 0, status
   end

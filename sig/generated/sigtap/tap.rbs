@@ -89,8 +89,8 @@ module Sigtap
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT: Array[Finding]
 
-    # RBS::Test's checker, with the two things it does to a value taken out.
-    # It picks the elements of a long list with `rand`, which moves the
+    # RBS::Test's checker, with what it does to the watched program taken
+    # out. It picks the elements of a long list with `rand`, which moves the
     # program's own random numbers on, and it runs an Enumerator to see what
     # it yields, which uses up whatever the enumerator reads. The watched
     # code must see neither. So a long list is looked at in even steps, which
@@ -104,6 +104,20 @@ module Sigtap
 
       # : (untyped val, untyped type) -> bool
       def value: (untyped val, untyped type) -> bool
+
+      # RBS::Test reads a constant by its name, which loads a class that
+      # waits on an `autoload`. No value is of a class that is not loaded
+      # yet, so such a class is as good as missing, and stays not loaded.
+      # : (RBS::TypeName type_name) -> Module?
+      def get_class: (RBS::TypeName type_name) -> Module?
+
+      private
+
+      # A hash that makes a value for a key it lacks (`Hash.new { ... }`)
+      # would make one for the check, and often keeps it. What it would
+      # make is not known without asking, so such a key passes.
+      # : (Hash[untyped, untyped] hash, untyped key, untyped type) -> bool
+      def field: (Hash[untyped, untyped] hash, untyped key, untyped type) -> bool
     end
 
     # A method that leaves by `raise` or `throw` returns nil to the trace, as

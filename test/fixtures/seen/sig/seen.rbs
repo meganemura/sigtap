@@ -4,4 +4,9 @@ module Seen
   def self.words: (String text) -> Enumerator[String, untyped]
   def self.ghost: () -> BasicObject
   def self.keep: (String thing, ?String? note, ?tag: String?) -> String
+  def self.name_of: (Late | String thing) -> String
+  def self.tally: ({ total: Integer } counts) -> Integer
+end
+
+class Seen::Late
 end

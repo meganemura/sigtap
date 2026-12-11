@@ -74,8 +74,8 @@ module Sigtap
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT = Array.new.freeze #: Array[Finding]
 
-    # RBS::Test's checker, with the two things it does to a value taken out.
-    # It picks the elements of a long list with `rand`, which moves the
+    # RBS::Test's checker, with what it does to the watched program taken
+    # out. It picks the elements of a long list with `rand`, which moves the
     # program's own random numbers on, and it runs an Enumerator to see what
     # it yields, which uses up whatever the enumerator reads. The watched
     # code must see neither. So a long list is looked at in even steps, which
@@ -97,9 +97,42 @@ module Sigtap
 
       #: (untyped val, untyped type) -> bool
       def value(val, type)
-        return RBS::Test.call(val, RBS::Test::IS_AP, ::Enumerator) if type.is_a?(RBS::Types::ClassInstance) && type.name == ENUMERATOR
+        case type
+        when RBS::Types::ClassInstance
+          return RBS::Test.call(val, RBS::Test::IS_AP, ::Enumerator) if type.name == ENUMERATOR
+        when RBS::Types::Record
+          return RBS::Test.call(val, RBS::Test::IS_AP, ::Hash) && type.fields.all? { |key, field| field(val, key, field) }
+        end
 
         super
+      end
+
+      # RBS::Test reads a constant by its name, which loads a class that
+      # waits on an `autoload`. No value is of a class that is not loaded
+      # yet, so such a class is as good as missing, and stays not loaded.
+      #: (RBS::TypeName type_name) -> Module?
+      def get_class(type_name)
+        scope = Object #: untyped
+        [*type_name.namespace.path, type_name.name].each do |segment|
+          return nil unless Module === scope && scope.const_defined?(segment, false) && !scope.autoload?(segment, false)
+
+          scope = scope.const_get(segment, false)
+        end
+        scope if Module === scope
+      rescue NameError
+        nil
+      end
+
+      private
+
+      # A hash that makes a value for a key it lacks (`Hash.new { ... }`)
+      # would make one for the check, and often keeps it. What it would
+      # make is not known without asking, so such a key passes.
+      #: (Hash[untyped, untyped] hash, untyped key, untyped type) -> bool
+      def field(hash, key, type)
+        return value(hash[key], type) if hash.key?(key)
+
+        !hash.default_proc.nil? || !hash.default.nil? || value(nil, type)
       end
     end
 

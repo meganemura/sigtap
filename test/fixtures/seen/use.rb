@@ -22,3 +22,12 @@ Seen.ghost
 puts "ghost returned"
 Seen.keep(BasicObject.new, BasicObject.new, tag: BasicObject.new)
 puts "kept"
+
+# A class the program has not loaded yet stays not loaded.
+Seen.name_of("x")
+puts "late #{Seen.autoload?(:Late) ? "not loaded" : "loaded"}"
+
+# A hash that makes a value for a key it lacks is not asked for one.
+counts = Hash.new { |hash, key| hash[key] = 0 }
+Seen.tally(counts)
+puts "counts #{counts.size}"
