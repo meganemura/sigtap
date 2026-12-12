@@ -62,7 +62,7 @@ A TERM sent to `sigtap run` goes on to the command. sigtap waits for the command
   - `--skip NAMES`: classes and methods to leave alone, separated by commas: `Shop::Cart,Shop::Cart#add,Shop::Pricing.discount`.
   - `--narrow`: also list the types a signature allows and no call used. See below.
   - `--untyped`: also list where a signature says `untyped`, with the shapes the calls gave there. See below.
-  - `--fail`: exit 1 when the command passed and the report is not empty.
+  - `--fail`: If the command succeeds, exit with status 1 when sigtap finds a signature mismatch or reports a monitoring error (`trouble` in JSON). If the command fails, keep its exit status.
   - `--json`: print the report as JSON lines.
   - `--methods`: print every method by name in place of the report: the ones that were watched, and the ones that were not, each with its reason.
   - `--dir DIR`: keep the file each process wrote in DIR.
