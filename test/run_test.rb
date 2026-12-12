@@ -119,6 +119,22 @@ class RunTest < Minitest::Test
     end
   end
 
+  def test_a_preloaded_helper_can_defer_a_require_or_a_call_until_after_the_report
+    Dir.mktmpdir do |dir|
+      helper = File.join(dir, "late.rb")
+      File.write(helper, 'at_exit { require "./lib/shop/pricing"; Shop::Pricing.label(0); puts :finished }')
+      ['puts :started', 'require "./lib/shop/pricing"; puts :started'].each do |program|
+        out, err, status = sigtap("shop", "run", "--fail", "--", "sh", "-c",
+                                  'exec "$1" -r"$2" -e "$3"', "wrapper", RbConfig.ruby, helper, program)
+
+        assert_equal "", err
+        assert_equal 1, status
+        assert_includes out, "started\nfinished\n"
+        assert_includes out, "not watched: 1 process: lib/shop/pricing.rb ran after sigtap finished"
+      end
+    end
+  end
+
   def test_a_later_class_body_does_not_hide_a_child_preload
     out, err, status = sigtap("shop", "run", "--fail", "--", "sh", "-c",
                               'exec "$1" -r./exit_visit -e "$2"', "wrapper", RbConfig.ruby,

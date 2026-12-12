@@ -12,6 +12,10 @@ module Sigtap
   module Setup
     ROOT: String
 
+    CHECKED: Array[String]
+
+    self.@missed: bool
+
     self.@waiting: TracePoint
 
     self.@ledger: Ledger?

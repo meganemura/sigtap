@@ -131,7 +131,8 @@ sigtap loads rbs inside the watched process, so the process must be able to load
 
 When a child process runs `ruby -r` through a shell, Ruby can load a checked file before sigtap starts.
 The report names the first such file and `--fail` exits with 1 even if sigtap watched later calls.
-An exit handler registered by that file may run after sigtap writes its report.
+An exit handler registered by a preloaded file may run after sigtap writes its report.
+If it opens a class or calls a Ruby method in a checked file then, sigtap reports the missed code and `--fail` also fails.
 Run `sigtap run -- ruby -r./helper test.rb` directly or move the `require` into the script to watch those calls.
 
 `--methods` names each of them, and each method that was watched:

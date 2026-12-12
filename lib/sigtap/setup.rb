@@ -13,6 +13,9 @@ module Sigtap
   module Setup
     ROOT = File.join(File.expand_path(ENV["SIGTAP_ROOT"] || Dir.pwd), "") #: String
 
+    CHECKED = ENV.fetch("SIGTAP_CHECKED", "").split(File::PATH_SEPARATOR).map { File.join(File.expand_path(_1, ROOT), "") } #: Array[String]
+
+    # @rbs self.@missed: bool
     # @rbs self.@waiting: TracePoint
     # @rbs self.@ledger: Ledger?
     # @rbs self.@tap: Tap?
@@ -60,6 +63,7 @@ module Sigtap
 
     #: (String message) -> void
     def self.missed(message)
+      @missed = true
       dir = File.expand_path(ENV["SIGTAP_DIR"] || ".sigtap", ROOT)
       Dir.mkdir(dir) unless File.directory?(dir)
       text = message.gsub(/["\\]/) { "\\#{_1}" }.gsub(/[\u0000-\u001f]/) { format("\\u%04x", _1.ord) }
@@ -72,7 +76,22 @@ module Sigtap
     # it. A second signal must not cut the writing short, so it waits.
     #: () -> void
     def self.finish
-      Thread.handle_interrupt(Object => :never) { @ledger&.write(@tap&.rows || []) }
+      Thread.handle_interrupt(Object => :never) do
+        @ledger&.write(@tap&.rows || [])
+        @waiting.disable
+        next if @missed || CHECKED.empty?
+
+        # A helper loaded before setup can defer a require or a call until
+        # its own at_exit. Only during shutdown, notice the first such event
+        # without starting a new tap or changing the order of exit handlers.
+        TracePoint.new(:end, :call) do |tp|
+          path = File.absolute_path(tp.path, ROOT)
+          next unless project_code?(path) && CHECKED.any? { |folder| path.start_with?(folder) }
+
+          tp.disable
+          missed("#{path.delete_prefix(ROOT)} ran after sigtap finished. Calls at exit may be missing.")
+        end.enable
+      end
     end
 
     @waiting = TracePoint.new(:end) do |tp|
@@ -86,8 +105,7 @@ module Sigtap
     # later class starts a ledger. Do not load the Steepfile in this process.
     #: () -> String?
     def self.preloaded
-      folders = ENV.fetch("SIGTAP_CHECKED", "").split(File::PATH_SEPARATOR).map { File.join(File.expand_path(_1, ROOT), "") }
-      return if folders.empty?
+      return if CHECKED.empty?
 
       # Bundler reads the gemspec between loading bundler.rb and finishing
       # bundler/setup.rb. Ignore its requires (often the version constant),
@@ -100,10 +118,11 @@ module Sigtap
         features = features.take(first) + features.drop(last + 1) if first && last && first < last
       end
       features.find do |path|
-        path.end_with?(".rb") && project_code?(path) && folders.any? { |folder| path.start_with?(folder) }
+        path.end_with?(".rb") && project_code?(path) && CHECKED.any? { |folder| path.start_with?(folder) }
       end
     end
 
+    @missed = false
     if (path = preloaded)
       missed("#{path.delete_prefix(ROOT)} loaded before sigtap. Calls made at exit or before setup may be missing.")
     end
