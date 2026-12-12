@@ -10,6 +10,16 @@ module Sigtap
   # process, so processes never share a file and a report is the union of the
   # files in a folder.
   class Ledger
+    # @rbs @dir: String
+    # @rbs @lock: Thread::Mutex
+    # @rbs @pid: Integer
+    # @rbs @findings: Hash[[String, String, String?, String], { given: Hash[String, bool], count: Integer, left: Integer, at: String?, from: Array[String], entered: Array[String] }]
+    # @rbs @troubles: Hash[[String, String], bool]
+    # @rbs @counts: Hash[Symbol, Integer]
+    # @rbs @watched: Hash[String, bool]
+    # @rbs @unwatched: Hash[String, String]
+    # @rbs @released: Hash[String, bool]
+
     #: (String dir) -> void
     def initialize(dir)
       @dir = dir
@@ -62,7 +72,7 @@ module Sigtap
       # An exception from the watched code can override message and return nil.
       # @type var detail: Object
       detail = error.message
-      first = detail.to_s.lines.first.to_s.strip
+      first = detail.to_s.encode(Encoding::UTF_8, invalid: :replace, undef: :replace).lines.first.to_s.strip
       "#{error.class}: #{first}"[0, 300].to_s
     end
 

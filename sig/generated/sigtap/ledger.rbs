@@ -5,6 +5,24 @@ module Sigtap
   # process, so processes never share a file and a report is the union of the
   # files in a folder.
   class Ledger
+    @released: Hash[String, bool]
+
+    @unwatched: Hash[String, String]
+
+    @watched: Hash[String, bool]
+
+    @counts: Hash[Symbol, Integer]
+
+    @troubles: Hash[[ String, String ], bool]
+
+    @findings: Hash[[ String, String, String?, String ], { given: Hash[String, bool], count: Integer, left: Integer, at: String?, from: Array[String], entered: Array[String] }]
+
+    @pid: Integer
+
+    @lock: Thread::Mutex
+
+    @dir: String
+
     # : (String dir) -> void
     def initialize: (String dir) -> void
 

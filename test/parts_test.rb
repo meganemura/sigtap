@@ -260,6 +260,21 @@ class PartsTest < Minitest::Test
     refute Sigtap::Untyped.new.add(:m, "M.m", nil, [untyped], parameters)
   end
 
+  def test_an_invalid_byte_in_a_trouble_does_not_lose_the_process_findings
+    Dir.mktmpdir do |dir|
+      ledger = Sigtap::Ledger.new(dir)
+      finding = Sigtap::Finding.new(method: "M#m", kind: "return", name: nil, expected: "::String", given: "nil", at: nil)
+      ledger.add(finding) { [nil, nil] }
+      ledger.trouble("A", RuntimeError.new("bad \xff".b))
+      ledger.trouble("B", RuntimeError.new("bad \xff\nmore"))
+      ledger.trouble("C", RuntimeError.new("café".encode("ISO-8859-1")))
+      ledger.write
+      report = Sigtap::Report.read([dir])
+      assert_equal 1, report.rows.size
+      assert_equal [["A", "RuntimeError: bad �"], ["B", "RuntimeError: bad �"], ["C", "RuntimeError: café"]], report.troubles
+    end
+  end
+
   def test_an_exception_can_override_message_and_return_a_non_string
     { nil => "", 42 => "42", "  first line  \nsecond line" => "first line" }.each do |message, expected|
       error = StandardError.new

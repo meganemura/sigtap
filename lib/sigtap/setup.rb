@@ -57,8 +57,8 @@ module Sigtap
       # Match Ledger.describe even when an exception overrides message.
       # @type var detail: Object
       detail = error.message
-      first = detail.to_s.lines.first.to_s.strip
-      missed("#{error.class}: #{first}"[0, 300].to_s.scrub)
+      first = detail.to_s.encode(Encoding::UTF_8, invalid: :replace, undef: :replace).lines.first.to_s.strip
+      missed("#{error.class}: #{first}"[0, 300].to_s)
     end
 
     #: (String message) -> void
@@ -79,18 +79,18 @@ module Sigtap
       Thread.handle_interrupt(Object => :never) do
         @ledger&.write(@tap&.rows || [])
         @waiting.disable
-        next if @missed || CHECKED.empty?
+        unless @missed || CHECKED.empty?
+          # A helper loaded before setup can defer a require or a call until
+          # its own at_exit. Only during shutdown, notice the first such event
+          # without starting a new tap or changing the order of exit handlers.
+          TracePoint.new(:end, :call) do |tp|
+            path = File.absolute_path(tp.path, ROOT)
+            next unless project_code?(path) && CHECKED.any? { |folder| path.start_with?(folder) }
 
-        # A helper loaded before setup can defer a require or a call until
-        # its own at_exit. Only during shutdown, notice the first such event
-        # without starting a new tap or changing the order of exit handlers.
-        TracePoint.new(:end, :call) do |tp|
-          path = File.absolute_path(tp.path, ROOT)
-          next unless project_code?(path) && CHECKED.any? { |folder| path.start_with?(folder) }
-
-          tp.disable
-          missed("#{path.delete_prefix(ROOT)} ran after sigtap finished. Calls at exit may be missing.")
-        end.enable
+            tp.disable
+            missed("#{path.delete_prefix(ROOT)} ran after sigtap finished. Calls at exit may be missing.")
+          end.enable
+        end
       end
     end
 

@@ -446,6 +446,17 @@ class RunTest < Minitest::Test
   end
 
   # The command line refuses a wrong sample, so the process gets one from the environment here.
+  def test_startup_can_report_a_binary_exception_before_json_loads
+    Dir.mktmpdir do |dir|
+      out, err, status = Open3.capture3({ "SIGTAP_DIR" => dir, "RUBYOPT" => nil }, RbConfig.ruby,
+                                       "--disable-gems", "-I#{LIB}", "-rsigtap/setup", "-e",
+                                       'Sigtap::Setup.blind(RuntimeError.new("bad \xff".b)); puts defined?(JSON).inspect', chdir: dir)
+      assert_predicate status, :success?, err
+      assert_equal "nil\n", out
+      assert_equal "RuntimeError: bad �", JSON.parse(File.read(Dir[File.join(dir, "*-blind.jsonl")].fetch(0))).fetch("blind")
+    end
+  end
+
   def test_a_process_that_could_not_start_watching_is_in_the_report
     out, err, status = sigtap("shop", "run", "--fail", "--", RbConfig.ruby, "visit.rb", env: { "SIGTAP_SAMPLE" => "half" })
 
