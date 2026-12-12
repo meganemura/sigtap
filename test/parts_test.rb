@@ -33,6 +33,22 @@ class PartsTest < Minitest::Test
     assert_equal 7, copy[:row].first
   end
 
+  def test_repeated_references_use_the_snapshot_budget_only_once
+    snapshot = Sigtap::Tap::Snapshot.new
+    shared = [7]
+    rows = Array.new(100, shared)
+    saved = snapshot.capture(rows)
+    # Leave just enough space to snapshot the final nested array.
+    tail = Array.new(Sigtap::Tap::Snapshot::SLOTS - rows.size - shared.size - 1, 1)
+    tail[-1] = [2]
+    copy = snapshot.capture(tail)
+    shared.clear
+    tail.last.clear
+    assert_equal [7], saved.first
+    assert saved.all? { |row| row.equal?(saved.first) }
+    assert_equal [2], copy.last
+  end
+
   def test_a_snapshot_keeps_special_types_and_does_not_run_user_copy_or_key_methods
     tagged = []
     def tagged.dup = raise("dup")

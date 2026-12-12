@@ -389,15 +389,34 @@ module Sigtap
         descend = size <= @remaining
         return value if !descend && (depth < DEPTH || FROZEN.bind_call(value))
 
-        copy = Array === value ? Array.new.replace(value) : Hash.new.replace(value)
+        if Array === value
+          copy = [] #: Array[untyped]
+          copy.replace(value)
+        else
+          copy = {} #: Hash[untyped, untyped]
+          copy.replace(value)
+        end
         @copies[value] = copy
-        return copy unless descend
+        return copy if !descend || size.zero?
 
         @remaining -= size
+        copies = @copies
+        child_depth = depth - 1
         if Array === copy
-          copy.map! { |item| capture(item, depth - 1) }
+          # Short arrays cost less to map than to scan separately for nested values.
+          return copy if size > 8 && !copy.any?(Array) && !copy.any?(Hash)
+
+          copy.map! do |item|
+            next item unless Array === item || Hash === item
+
+            copies[item] || capture(item, child_depth)
+          end
         else
-          copy.transform_values! { |item| capture(item, depth - 1) }
+          copy.transform_values! do |item|
+            next item unless Array === item || Hash === item
+
+            copies[item] || capture(item, child_depth)
+          end
         end
         copy
       end

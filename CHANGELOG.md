@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Argument snapshots skip recursive calls for repeated references and avoid rewriting long flat arrays.
+
 - Changes inside nested arrays and hash values no longer change the argument type seen by the checker within the snapshot limits. Snapshots preserve cycles and shared references.
 
 - Sigtap now checks the original elements of plain Array and Hash arguments when a method replaces them in place. A method can return the same collection with a different element type.
