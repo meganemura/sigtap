@@ -10,6 +10,10 @@ module Sigtap
     # : (Array[String] argv, ?out: IO | StringIO, ?err: IO | StringIO) -> Integer
     def self.run: (Array[String] argv, ?out: IO | StringIO, ?err: IO | StringIO) -> Integer
 
+    @out: IO | StringIO
+
+    @err: IO | StringIO
+
     # : (out: IO | StringIO, err: IO | StringIO) -> void
     def initialize: (out: IO | StringIO, err: IO | StringIO) -> void
 

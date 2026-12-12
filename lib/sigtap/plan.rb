@@ -41,15 +41,22 @@ module Sigtap
       :annotations   #: Array[String]
     )
 
-    # Written under another name and renamed, so a process that starts
-    # while it is written never reads half of it.
+    # Publish only the complete file. A link fails if another run has
+    # already claimed the directory while we were loading signatures.
     #: (String dir, Hash[String, untyped] document) -> void
     def self.write(dir, document)
       FileUtils.mkdir_p(dir)
       path = File.join(dir, FILE)
       part = "#{path}.#{Process.pid}"
-      File.write(part, JSON.generate(document))
-      File.rename(part, path)
+      File.open(part, "wx") do |file|
+        begin
+          file.write(JSON.generate(document))
+          file.close
+          File.link(part, path)
+        ensure
+          File.unlink(part)
+        end
+      end
     end
 
     #: (String dir) -> Plan
@@ -82,6 +89,11 @@ module Sigtap
     attr_reader :declared #: Array[String]
     # For each of those classes' namespaces, the names in it.
     attr_reader :nested #: Hash[String, Array[Symbol]]
+
+    # @rbs @types: String
+    # @rbs @classes: Hash[String, Hash[String, untyped]]
+    # @rbs @signatures: Hash[[String, String], Hash[Symbol, Signature]]
+    # @rbs @builder: RBS::DefinitionBuilder?
 
     #: (Hash[String, untyped] document) -> void
     def initialize(document)

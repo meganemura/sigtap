@@ -260,6 +260,16 @@ class PartsTest < Minitest::Test
     refute Sigtap::Untyped.new.add(:m, "M.m", nil, [untyped], parameters)
   end
 
+  def test_a_plan_published_by_another_process_is_not_replaced
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, Sigtap::Plan::FILE)
+      Sigtap::Plan.write(dir, { "trouble" => "first" })
+      assert_raises(Errno::EEXIST) { Sigtap::Plan.write(dir, {}) }
+      assert_equal "first", JSON.parse(File.read(path)).fetch("trouble")
+      assert_equal [Sigtap::Plan::FILE], Dir.children(dir)
+    end
+  end
+
   def test_an_invalid_byte_in_a_trouble_does_not_lose_the_process_findings
     Dir.mktmpdir do |dir|
       ledger = Sigtap::Ledger.new(dir)

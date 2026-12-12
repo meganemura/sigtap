@@ -54,8 +54,8 @@ module Sigtap
       def members: () -> [ :name, :defs, :method_types, :annotations ]
     end
 
-    # Written under another name and renamed, so a process that starts
-    # while it is written never reads half of it.
+    # Publish only the complete file. A link fails if another run has
+    # already claimed the directory while we were loading signatures.
     # : (String dir, Hash[String, untyped] document) -> void
     def self.write: (String dir, Hash[String, untyped] document) -> void
 
@@ -78,6 +78,14 @@ module Sigtap
 
     # For each of those classes' namespaces, the names in it.
     attr_reader nested: Hash[String, Array[Symbol]]
+
+    @builder: RBS::DefinitionBuilder?
+
+    @signatures: Hash[[ String, String ], Hash[Symbol, Signature]]
+
+    @classes: Hash[String, Hash[String, untyped]]
+
+    @types: String
 
     # : (Hash[String, untyped] document) -> void
     def initialize: (Hash[String, untyped] document) -> void

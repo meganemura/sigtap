@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `run --dir` now exits with status 2 before starting the command if the directory contains `plan.json` or JSON Lines files. Earlier versions deleted them. Both `run` and `report` treat directory names literally.
+
 - An exception message with invalid bytes no longer prevents a process from reporting what it saw. Sigtap replaces unreadable bytes before writing UTF-8.
 
 - When same-named methods share a source line, sigtap treats a nil as caller-supplied only if all their defaults for that parameter rule out nil.

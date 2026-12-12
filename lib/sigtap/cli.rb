@@ -21,6 +21,9 @@ module Sigtap
     #: (Array[String] argv, ?out: IO | StringIO, ?err: IO | StringIO) -> Integer
     def self.run(argv, out: $stdout, err: $stderr) = new(out:, err:).run(argv)
 
+    # @rbs @out: IO | StringIO
+    # @rbs @err: IO | StringIO
+
     #: (out: IO | StringIO, err: IO | StringIO) -> void
     def initialize(out:, err:)
       @out = out
@@ -71,11 +74,19 @@ module Sigtap
 
       dir = options[:dir] ? File.expand_path(options[:dir]) : Dir.mktmpdir("sigtap")
       plan = File.join(dir, Plan::FILE)
-      (Dir[File.join(dir, "*.jsonl")] + Dir[plan]).each { File.delete(_1) }
+      if File.exist?(plan) || File.symlink?(plan) || !Dir.glob("*.jsonl", base: dir).empty?
+        @err.puts "sigtap: --dir already contains a plan or JSON lines files. Choose a fresh directory."
+        return 2
+      end
       env = watching(dir, options)
       config = Config.from_env(env)
       env["SIGTAP_CHECKED"] = config.scope.checked.join(File::PATH_SEPARATOR)
-      Plan.write(dir, Signatures.plan(config))
+      begin
+        Plan.write(dir, Signatures.plan(config))
+      rescue Errno::EEXIST
+        @err.puts "sigtap: --dir is already in use. Choose a fresh directory."
+        return 2
+      end
       status = run_to_its_end(env, command)
       FileUtils.rm_f(plan)
       report = Report.read([dir])
@@ -102,6 +113,8 @@ module Sigtap
       if (command.first == "ruby" || command.first == RbConfig.ruby) && command.any? { _1.start_with?("-r") }
         command = [command.fetch(0), setup_option, *command.drop(1)]
       end
+      # @type var term: Signal::trap_command
+      # @type var int: Signal::trap_command
       pid = spawn(env, *command)
       term = Signal.trap("TERM") { pass_on("TERM", pid) }
       int = Signal.trap("INT") { nil }

@@ -638,6 +638,38 @@ class RunTest < Minitest::Test
     assert_equal 0, status
   end
 
+  def test_a_run_preserves_existing_reports_and_plans_before_starting_the_command
+    Dir.mktmpdir do |root|
+      %w[events.jsonl plan.json].each do |file|
+        dir = File.join(root, file.split(".").first)
+        Dir.mkdir(dir)
+        path = File.join(dir, file)
+        File.write(path, "existing")
+        out, err, status = sigtap("shop", "run", "--dir", dir, "--", RbConfig.ruby, "-e", "puts :started")
+        assert_equal 2, status
+        assert_empty out
+        assert_includes err, "--dir"
+        assert_equal "existing", File.read(path)
+      end
+    end
+  end
+
+  def test_a_directory_name_is_not_a_glob
+    Dir.mktmpdir do |root|
+      other = File.join(root, "run1")
+      dir = File.join(root, "run[1]")
+      Dir.mkdir(other)
+      path = File.join(other, "events.jsonl")
+      File.write(path, "existing")
+      out, err, status = sigtap("shop", "run", "--dir", dir, "--", RbConfig.ruby, "visit.rb")
+      assert_equal 0, status, err
+      assert_includes out, "Shop::"
+      assert_equal "existing", File.read(path)
+      report, = sigtap("shop", "report", dir)
+      assert_equal out.delete_prefix("visited\n"), report
+    end
+  end
+
   # The plan the run writes is for its own processes, and it leaves the folder as it found it.
   def test_a_run_leaves_no_plan_behind_and_a_process_it_did_not_start_is_not_watched
     Dir.mktmpdir do |dir|

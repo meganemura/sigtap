@@ -77,7 +77,7 @@ module Sigtap
       reached = [] #: Array[String]
       elsewhere = [] #: Array[String]
       blind = Hash.new(0) #: Hash[String, Integer]
-      files = dirs.flat_map { Dir[File.join(_1, "*.jsonl")] }
+      files = dirs.flat_map { |dir| Dir.glob("*.jsonl", base: dir).map { File.join(dir, _1) } }
       files.each do |file|
         File.foreach(file) do |line|
           entry = JSON.parse(line)
