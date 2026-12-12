@@ -16,6 +16,8 @@ module Sigtap
       Prism::ArrayNode, Prism::HashNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::LambdaNode
     ].freeze #: Array[Class]
 
+    # @rbs @files: Hash[String, Hash[[Integer, Symbol], Array[Symbol]]]
+
     #: () -> void
     def initialize
       @files = {} #: Hash[String, Hash[[Integer, Symbol], Array[Symbol]]]
@@ -50,7 +52,11 @@ module Sigtap
         names = [] #: Array[Symbol]
         node.parameters&.optionals&.each { names << _1.name if never_nil?(_1.value) }
         node.parameters&.keywords&.each { names << _1.name if _1.is_a?(Prism::OptionalKeywordParameterNode) && never_nil?(_1.value) }
-        found[[node.location.start_line, node.name]] = names
+        # Source locations may give only a line. Two definitions with
+        # the same name on that line can disagree on a default.
+        key = [node.location.start_line, node.name] #: [Integer, Symbol]
+        prior = found.fetch(key, nil)
+        found[key] = prior ? prior & names : names
       end
       node.compact_child_nodes.each { collect(_1, found) }
     end

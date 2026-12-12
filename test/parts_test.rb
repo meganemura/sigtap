@@ -123,6 +123,22 @@ class PartsTest < Minitest::Test
     assert_equal "Hash", Sigtap::Shape.of({})
   end
 
+  def test_same_line_definitions_keep_only_shared_non_nil_defaults
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "notes.rb")
+      File.write(path, <<~RUBY)
+        class Notes
+          def note(tag: nil, n: 1) = tag; def self.note(tag: false, n: 1) = tag
+        end
+      RUBY
+      scope = Module.new
+      scope.module_eval(File.read(path), path, 1)
+      defaults = Sigtap::Defaults.new
+      assert_equal [:n], defaults.never_nil(scope::Notes.instance_method(:note))
+      assert_equal [:n], defaults.never_nil(scope::Notes.singleton_class.instance_method(:note))
+    end
+  end
+
   def test_defaults_written_as_a_value_are_never_nil
     Dir.mktmpdir do |dir|
       path = File.join(dir, "m.rb")

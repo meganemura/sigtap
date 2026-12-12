@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- When same-named methods share a source line, sigtap treats a nil as caller-supplied only if all their defaults for that parameter rule out nil.
+
 - Describing arrays and hashes bypasses overridden collection methods that could hide a finding.
 
 - Findings for arrays show the element types in the checker's evenly spaced sample, so a mismatch beyond the first three entries can be seen.

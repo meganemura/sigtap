@@ -9,6 +9,8 @@ module Sigtap
     # Values that are never nil, as they are written.
     NEVER_NIL: Array[Class]
 
+    @files: Hash[String, Hash[[ Integer, Symbol ], Array[Symbol]]]
+
     # : () -> void
     def initialize: () -> void
 
