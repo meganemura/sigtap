@@ -34,8 +34,16 @@ jobs:
       - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
         with:
           ruby-version: "3.4"
-      - run: gem install rbs:4.3.0 minitest:6.0.6 --no-document
-      - run: ruby bin/test
+      - name: Resolve Prism with rbs in every watched Ruby process
+        run: |
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/sigtap43.gemfile"
+          cat > "$BUNDLE_GEMFILE" <<'EOF'
+          source "https://rubygems.org"
+          gem "rbs", "= 4.3.0"
+          gem "minitest", "= 6.0.6"
+          EOF
+          bundle install
+          bundle exec bin/test
 
   types:
     runs-on: ubuntu-latest
