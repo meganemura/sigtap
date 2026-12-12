@@ -8,6 +8,10 @@ module Sigtap
   module Shape
     CLASS_OF = Kernel.instance_method(:class) #: UnboundMethod
     NAME_OF = Module.instance_method(:name) #: UnboundMethod
+    # Describing a mismatch must not call application overrides on
+    # collections the checker may have stopped before reaching.
+    ARRAY_FIRST = Array.instance_method(:first) #: UnboundMethod
+    HASH_EACH = Hash.instance_method(:each_pair) #: UnboundMethod
     # Enough to tell `Array[String]` from `Array[Symbol]` and cheap on a long list.
     PEEK = 3
     # A parsed document nests without limit, and a list can hold itself.
@@ -19,10 +23,19 @@ module Sigtap
       when nil then "nil"
       when true, false then "bool"
       when Array
-        depth.zero? || value.empty? ? "Array" : "Array[#{union(value.first(PEEK), depth - 1)}]"
+        return "Array" if depth.zero?
+
+        elements = ARRAY_FIRST.bind_call(value, PEEK) #: Array[untyped]
+        elements.empty? ? "Array" : "Array[#{union(elements, depth - 1)}]"
       when Hash
-        pairs = value.first(PEEK)
-        depth.zero? || pairs.empty? ? "Hash" : "Hash[#{union(pairs.map(&:first), depth - 1)}, #{union(pairs.map(&:last), depth - 1)}]"
+        return "Hash" if depth.zero?
+
+        pairs = [] #: Array[[untyped, untyped]]
+        HASH_EACH.bind_call(value) do |key, item|
+          pairs << [key, item]
+          break if pairs.size == PEEK
+        end
+        pairs.empty? ? "Hash" : "Hash[#{union(pairs.map(&:first), depth - 1)}, #{union(pairs.map(&:last), depth - 1)}]"
       else class_name(value)
       end
     end

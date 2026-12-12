@@ -9,6 +9,12 @@ module Sigtap
 
     NAME_OF: UnboundMethod
 
+    # Describing a mismatch must not call application overrides on
+    # collections the checker may have stopped before reaching.
+    ARRAY_FIRST: UnboundMethod
+
+    HASH_EACH: UnboundMethod
+
     # Enough to tell `Array[String]` from `Array[Symbol]` and cheap on a long list.
     PEEK: ::Integer
 

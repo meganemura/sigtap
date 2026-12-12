@@ -256,6 +256,12 @@ module Sigtap
     # : (Array[[Symbol, Symbol]] parameters, Array[untyped] values, drop_nil: bool) -> Array[untyped]
     def arguments: (Array[[ Symbol, Symbol ]] parameters, Array[untyped] values, drop_nil: bool) -> Array[untyped]
 
+    # A short prefix can hide the very element the checker rejected.
+    # Use its bounded sample for findings only. Read a plain array so
+    # reporting cannot run a subclass's iterator a second time.
+    # : (Subject subject, untyped value) -> String
+    def finding_shape: (Subject subject, untyped value) -> String
+
     # : (Subject subject, untyped error) -> Finding
     def finding: (Subject subject, untyped error) -> Finding
 

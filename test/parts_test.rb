@@ -8,6 +8,22 @@ require "sigtap/tap"
 require "rbs/test"
 
 class PartsTest < Minitest::Test
+  def test_shapes_do_not_dispatch_to_collection_overrides
+    list = Class.new(Array) do
+      def empty? = raise
+      def first(*) = raise
+    end.new
+    map = Class.new(Hash) do
+      def each(*) = raise
+      def each_pair(*) = raise
+      def first(*) = raise
+    end.new
+    map[:id] = 1
+    list << map
+    assert_equal "Array[Hash[Symbol, Integer]]", Sigtap::Shape.of(list)
+    assert_equal "Hash[Symbol, Integer]", Sigtap::Shape.of(map)
+  end
+
   def test_a_shape_names_classes_and_never_values
     assert_equal "nil", Sigtap::Shape.of(nil)
     assert_equal "bool", Sigtap::Shape.of(false)

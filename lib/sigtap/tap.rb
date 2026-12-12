@@ -583,6 +583,21 @@ module Sigtap
       keywords.empty? ? positional : positional << keywords
     end
 
+    # A short prefix can hide the very element the checker rejected.
+    # Use its bounded sample for findings only. Read a plain array so
+    # reporting cannot run a subclass's iterator a second time.
+    #: (Subject subject, untyped value) -> String
+    def finding_shape(subject, value)
+      return Shape.of(value) unless Array === value
+
+      list = [] #: Array[untyped]
+      list.replace(value)
+      return Shape.of(list) if list.size <= Shape::PEEK
+
+      sample = subject.checker.each_sample(list).to_a
+      "Array[#{Shape.union(sample, Shape::DEPTH - 1)}]"
+    end
+
     #: (Subject subject, untyped error) -> Finding
     def finding(subject, error)
       kind = KINDS.fetch(error.class)
@@ -591,8 +606,8 @@ module Sigtap
         case kind
         when "argument"
           name = argument_name(subject, error.param)
-          [error.param.type.to_s, Shape.of(error.value)]
-        when "return" then [error.type.to_s, Shape.of(error.value)]
+          [error.param.type.to_s, finding_shape(subject, error.value)]
+        when "return" then [error.type.to_s, finding_shape(subject, error.value)]
         when "no overload" then [error.method_types.join(" | "), nil]
         else [error.method_type.to_s, nil]
         end

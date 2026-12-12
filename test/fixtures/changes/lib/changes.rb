@@ -15,6 +15,7 @@ module Changes
     groups
   end
 
+  def self.check_labels(items) = items
   def self.echo(items) = items
   def self.tagged(items) = items.tag
 end

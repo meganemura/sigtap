@@ -35,6 +35,21 @@ class RunTest < Minitest::Test
     end
   end
 
+  def test_a_return_finding_describes_the_sample_without_printing_values
+    source = <<~RUBY
+      require_relative "lib/changes"
+      list = Array.new(500, "ok")
+      list[494] = :private_tag
+      list[495] = 123456
+      raise unless Changes.check_labels(list).equal?(list)
+    RUBY
+    out, err, status = sigtap("changes", "run", "--fail", "--", RbConfig.ruby, "-e", source)
+    assert_equal 1, status, out + err
+    assert_includes out, "Changes.check_labels: return expected ::Array[::String], given Array[String | Integer]"
+    refute_includes out + err, "123456"
+    refute_includes out + err, "private_tag"
+  end
+
   def test_mutating_a_collection_does_not_change_its_argument_type
     source = <<~RUBY
       require_relative "lib/changes"
@@ -398,7 +413,7 @@ class RunTest < Minitest::Test
         at lib/seen.rb:19, called from use.rb:23
       Seen.keep: return expected ::String, given BasicObject (1 call)
         at lib/seen.rb:19, called from use.rb:23
-      Seen.pick: argument list expected ::Array[::Integer], given Array[Integer] (1 call)
+      Seen.pick: argument list expected ::Array[::Integer], given Array[Integer | String] (1 call)
         at lib/seen.rb:11, called from use.rb:13
       Seen.words: return expected ::Enumerator[::String, untyped], given Array[String] (1 call)
         at lib/seen.rb:15, called from use.rb:18

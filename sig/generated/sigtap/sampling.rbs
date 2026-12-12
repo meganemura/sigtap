@@ -53,6 +53,12 @@ module Sigtap
     end
 
     class NewShapes
+      @quiet: Integer
+
+      @seen: Hash[untyped, Hash[untyped, bool]]
+
+      @run: Hash[untyped, Integer]
+
       # `quiet` of 0 never lets a method go.
       # : (quiet: Integer) -> void
       def initialize: (quiet: Integer) -> void

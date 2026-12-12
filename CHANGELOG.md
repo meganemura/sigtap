@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Describing arrays and hashes bypasses overridden collection methods that could hide a finding.
+
+- Findings for arrays show the element types in the checker's evenly spaced sample, so a mismatch beyond the first three entries can be seen.
+
 - Argument snapshots skip recursive calls for repeated references and avoid rewriting long flat arrays.
 
 - Changes inside nested arrays and hash values no longer change the argument type seen by the checker within the snapshot limits. Snapshots preserve cycles and shared references.
