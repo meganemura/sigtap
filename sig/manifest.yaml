@@ -1,0 +1,6 @@
+dependencies:
+  - name: rbs
+  - name: logger
+  - name: prism
+  - name: optparse
+  - name: stringio

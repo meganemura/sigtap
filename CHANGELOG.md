@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The gem's RBS manifest loads the signatures it references from `rbs`, `logger`, `prism`, `optparse`, `stringio`.
+
 - `sigtap run` checks calls under rbs 4.3 without emitting a deprecation warning or dropping methods. It respects `implicitly-returns-nil` annotations on members and overloads.
 
 - `sigtap run` loads RBS dependencies from each signature directory's `manifest.yaml`, including in a checkout without a Steepfile.
