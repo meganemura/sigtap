@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "optparse"
+require "rbconfig"
 require "tmpdir"
 require "fileutils"
 
@@ -92,6 +93,13 @@ module Sigtap
     # print the report.
     #: (Hash[String, String] env, Array[String] command) -> Integer
     def run_to_its_end(env, command)
+      # Ruby loads command-line -r files before those in RUBYOPT. Register
+      # first so the trace sees their class bodies and our at_exit runs after
+      # theirs. Ruby requires the same setup path only once. Keep RUBYOPT for
+      # child processes and never add Ruby options to another command.
+      if (command.first == "ruby" || command.first == RbConfig.ruby) && command.any? { _1.start_with?("-r") }
+        command = [command.fetch(0), setup_option, *command.drop(1)]
+      end
       pid = spawn(env, *command)
       term = Signal.trap("TERM") { pass_on("TERM", pid) }
       int = Signal.trap("INT") { nil }
@@ -115,12 +123,15 @@ module Sigtap
 
     # The setup file goes in by its path: a process of another bundle cannot
     # find the gem by name, and it must still start.
+    #: () -> String
+    def setup_option = "-r#{File.join(__dir__.to_s, "setup.rb")}"
+
     #: (String dir, Hash[Symbol, untyped] options) -> Hash[String, String]
     def watching(dir, options)
       env = {
         "SIGTAP_DIR" => dir,
         "SIGTAP_ROOT" => Dir.pwd,
-        "RUBYOPT" => [ENV["RUBYOPT"], "-r#{File.join(__dir__.to_s, "setup.rb")}"].compact.join(" ")
+        "RUBYOPT" => [ENV["RUBYOPT"], setup_option].compact.join(" ")
       }
       env["SIGTAP_SAMPLE"] = options[:sample] if options[:sample]
       env["SIGTAP_SKIP"] = options[:skip] if options[:skip]

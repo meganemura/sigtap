@@ -41,6 +41,9 @@ module Sigtap
 
     # The setup file goes in by its path: a process of another bundle cannot
     # find the gem by name, and it must still start.
+    # : () -> String
+    def setup_option: () -> String
+
     # : (String dir, Hash[Symbol, untyped] options) -> Hash[String, String]
     def watching: (String dir, Hash[Symbol, untyped] options) -> Hash[String, String]
 

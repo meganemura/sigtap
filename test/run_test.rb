@@ -81,6 +81,27 @@ class RunTest < Minitest::Test
     end
   end
 
+  def test_a_project_preloaded_with_r_is_watched_through_its_at_exit
+    [["ruby", "-r./exit_visit"], [RbConfig.ruby, "-r", "./exit_visit"]].each do |command|
+      out, err, status = sigtap("shop", "run", "--fail", "--", *command, "-e", "puts ARGV.inspect", "--", "-rapp")
+
+      assert_equal "", err
+      assert_equal 1, status
+      assert_includes out, '["-rapp"]'
+      assert_includes out, "Shop::Pricing.label: return expected ::String, given nil (1 call)"
+      assert_includes out, "1 finding: 2 methods of 1 class watched in 1 process, 1 call"
+    end
+  end
+
+  def test_a_non_ruby_command_keeps_its_arguments_and_its_ruby_child_is_watched
+    out, err, status = sigtap("shop", "run", "--", "sh", "-c", 'echo "$1"; exec "$2" visit.rb', "wrapper", "-rapp", RbConfig.ruby)
+
+    assert_equal "", err
+    assert_equal 0, status
+    assert_includes out, "-rapp\nvisited\n"
+    assert_includes out, "4 findings: 7 methods of 2 classes watched in 1 process, 13 calls"
+  end
+
   def test_all_checks_every_call
     out, = sigtap("shop", "run", "--sample", "all", "--", RbConfig.ruby, "visit.rb")
 

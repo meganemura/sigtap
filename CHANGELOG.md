@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `sigtap run -- ruby -r...` watches project classes as they load, including calls made by their exit handlers.
+
 - The gem's RBS manifest loads the signatures it references from `rbs`, `logger`, `prism`, `optparse`, `stringio`.
 
 - `sigtap run` checks calls under rbs 4.3 without emitting a deprecation warning or dropping methods. It respects `implicitly-returns-nil` annotations on members and overloads.
