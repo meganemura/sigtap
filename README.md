@@ -104,6 +104,9 @@ sigtap looks at the arguments and the return value of a method whose signature h
 
 A method is watched when its class body is in a folder the `Steepfile` checks (`check "lib"`), a signature folder (`signature "sig"`) declares it, and it is written in Ruby. Without a `Steepfile`, the folders are `lib` and `sig`. A method marked `%a{rbs:test:skip}` in its signature is left alone.
 
+With rbs 4.3, the unreleased version of sigtap accepts a `nil` return when the method or the matching overload has the `%a{implicitly-returns-nil}` annotation.
+For example, a method declared to return `String` can return `nil` with this annotation. Without it, sigtap reports the mismatch.
+
 A class made with no body (`Tag = Data.define(:name) do ... end`, `Struct.new`, `Class.new`) is watched when the body of the class around it ends.
 
 The report says what the signatures describe and sigtap did not look at:
