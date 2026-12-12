@@ -33,15 +33,18 @@ module Sigtap
       )
     end
 
-    #: (Prism::Node node, Hash[Symbol, Array[String]] found) -> void
-    def self.collect(node, found)
-      if node.is_a?(Prism::CallNode) && node.receiver.nil? && (field = WORDS[node.name])
-        node.arguments&.arguments&.each do |argument|
-          found.fetch(field) << argument.unescaped if argument.is_a?(Prism::StringNode)
+    class << self
+      private
+
+      #: (Prism::Node node, Hash[Symbol, Array[String]] found) -> void
+      def collect(node, found)
+        if node.is_a?(Prism::CallNode) && node.receiver.nil? && (field = WORDS[node.name])
+          node.arguments&.arguments&.each do |argument|
+            found.fetch(field) << argument.unescaped if argument.is_a?(Prism::StringNode)
+          end
         end
+        node.compact_child_nodes.each { collect(_1, found) }
       end
-      node.compact_child_nodes.each { collect(_1, found) }
     end
-    private_class_method :collect
   end
 end

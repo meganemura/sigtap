@@ -29,6 +29,6 @@ module Sigtap
     def self.read: (String root) -> Scope
 
     # : (Prism::Node node, Hash[Symbol, Array[String]] found) -> void
-    def self.collect: (Prism::Node node, Hash[Symbol, Array[String]] found) -> void
+    private def self.collect: (Prism::Node node, Hash[Symbol, Array[String]] found) -> void
   end
 end

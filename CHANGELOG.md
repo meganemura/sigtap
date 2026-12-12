@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The generated RBS marks `Sigtap::Steepfile.collect` private, matching Ruby.
+
 ## [0.1.0] - 2026-12-11
 
 - `sigtap run -- COMMAND...` runs a command and checks the calls of every Ruby process it starts against the project's RBS signatures. A call that breaks a signature is recorded and returns as it would without sigtap. The report lists each break once, with the shapes that broke it.
