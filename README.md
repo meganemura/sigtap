@@ -67,7 +67,7 @@ A TERM sent to `sigtap run` goes on to the command. sigtap waits for the command
   - `--methods`: print every method by name in place of the report: the ones that were watched, and the ones that were not, each with its reason.
   - `--dir DIR`: keep the file each process wrote in DIR.
     Use a fresh directory. If it contains `plan.json` or a `*.jsonl` file, sigtap leaves the files in place and exits 2 before starting the command.
-- `sigtap report DIR [--json] [--methods]` prints the report of a folder that `run --dir` left. It exits 1 when the report is not empty.
+- `sigtap report DIR [--json] [--methods]` prints the report of a folder that `run --dir` left. It exits 1 for a signature mismatch or a monitoring error. Suggestions alone leave the exit status at 0.
 
 ## Signatures that allow more than the calls use
 
