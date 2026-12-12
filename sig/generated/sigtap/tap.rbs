@@ -89,6 +89,11 @@ module Sigtap
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT: Array[Finding]
 
+    # Ask Ruby itself, even when a collection overrides these methods.
+    FROZEN: UnboundMethod
+
+    SINGLETON_METHODS: UnboundMethod
+
     # One checker serves every receiver of a method. Keep the broad bounds
     # for instance and class even with the context API introduced in rbs 4.3.
     class Context < Data
@@ -197,6 +202,13 @@ module Sigtap
     # `signatures` holds only the methods the class implements itself.
     # : (Module owner, String prefix, Hash[Symbol, Plan::Signature] signatures) -> void
     def watch: (Module owner, String prefix, Hash[Symbol, Plan::Signature] signatures) -> void
+
+    # The checker runs at return, when a method such as map! may have
+    # replaced every element. Keep the original slots without calling the
+    # argument's dup or copying the objects it holds. A plain copy would
+    # lose a subclass's type or a singleton method needed by an interface.
+    # : (untyped value) -> untyped
+    def argument_at_call: (untyped value) -> untyped
 
     # : (untyped key, UnboundMethod body, Subject subject) -> void
     def trace: (untyped key, UnboundMethod body, Subject subject) -> void

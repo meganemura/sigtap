@@ -35,6 +35,40 @@ class RunTest < Minitest::Test
     end
   end
 
+  def test_mutating_a_collection_does_not_change_its_argument_type
+    source = <<~RUBY
+      require_relative "lib/changes"
+      list = [7]
+      batch = Batch.new([1])
+      raise unless Changes.echo(batch).equal?(batch)
+      tagged = []
+      def tagged.tag = :ok
+      raise unless Changes.tagged(tagged) == :ok
+      counts = { books: "two" }
+      raise unless Changes.labels(list).equal?(list) && list == ["7"]
+      raise unless Changes.counts(items: counts).equal?(counts) && counts == { books: 3 }
+    RUBY
+    out, err, status = sigtap("changes", "run", "--fail", "--", RbConfig.ruby, "-e", source)
+    assert_equal 0, status, out + err
+    assert_includes out, "0 findings:"
+  end
+
+  def test_sampling_distinguishes_callers_even_when_the_final_shapes_match
+    source = <<~RUBY
+      require_relative "lib/changes"
+      Changes.labels([7])
+      Changes.labels([9])
+      Changes.labels(["wrong"])
+      Changes.bad_return([8])
+    RUBY
+    out, err, status = sigtap("changes", "run", "--fail", "--", RbConfig.ruby, "-e", source)
+    assert_equal 1, status, out + err
+    assert_includes out, "Changes.labels: argument items expected ::Array[::Integer], given Array[String] (1 call)"
+    assert_includes out, "Changes.bad_return: return expected ::Array[::String], given Array[bool] (1 call)"
+    assert_includes out, "2 findings:"
+    assert_includes out, "4 calls in 3 shapes"
+  end
+
   def test_a_run_goes_to_its_end_and_lists_each_break_once
     out, err, status = sigtap("shop", "run", "--", RbConfig.ruby, "visit.rb")
 

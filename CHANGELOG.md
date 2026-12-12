@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Sigtap now checks the original elements of plain Array and Hash arguments when a method replaces them in place. A method can return the same collection with a different element type.
+
 - A child process that runs checked Ruby code after sigtap writes its report now marks the run incomplete, including when an earlier exit handler makes the first call.
 
 - `sigtap run` reports when a child process loaded a checked Ruby file before sigtap started. With `--fail`, an incomplete run now exits with 1 if the command passed.

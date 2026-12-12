@@ -74,6 +74,10 @@ module Sigtap
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT = Array.new.freeze #: Array[Finding]
 
+    # Ask Ruby itself, even when a collection overrides these methods.
+    FROZEN = Kernel.instance_method(:frozen?) #: UnboundMethod
+    SINGLETON_METHODS = Kernel.instance_method(:singleton_methods) #: UnboundMethod
+
     # One checker serves every receiver of a method. Keep the broad bounds
     # for instance and class even with the context API introduced in rbs 4.3.
     Context = Data.define(
@@ -348,6 +352,22 @@ module Sigtap
       end
     end
 
+    # The checker runs at return, when a method such as map! may have
+    # replaced every element. Keep the original slots without calling the
+    # argument's dup or copying the objects it holds. A plain copy would
+    # lose a subclass's type or a singleton method needed by an interface.
+    #: (untyped value) -> untyped
+    def argument_at_call(value)
+      return value unless Array === value || Hash === value
+      return value if FROZEN.bind_call(value)
+
+      klass = Shape::CLASS_OF.bind_call(value)
+      return value unless Array.equal?(klass) || Hash.equal?(klass)
+      return value unless SINGLETON_METHODS.bind_call(value).empty?
+
+      Array === value ? Array.new.replace(value) : Hash.new.replace(value)
+    end
+
     #: (untyped key, UnboundMethod body, Subject subject) -> void
     def trace(key, body, subject)
       locals = subject.parameters.map { |_, local| local }
@@ -366,7 +386,7 @@ module Sigtap
             calls.pop(WIDTH) if calls[-WIDTH].equal?(key)
           end
           # In one push: an exception from outside can arrive between any two steps here.
-          calls.push(key, locals.map { binding.local_variable_get(_1) }, fiber[RAISED].to_i, fiber[THROWN])
+          calls.push(key, locals.map { argument_at_call(binding.local_variable_get(_1)) }, fiber[RAISED].to_i, fiber[THROWN])
         elsif (start = calls.rindex { _1.equal?(key) })
           fiber[RESCUED] = nil if fiber[RESCUED].equal?(key)
           # A method let go while it ran leaves its call above this one.

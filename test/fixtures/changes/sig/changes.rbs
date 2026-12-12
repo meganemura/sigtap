@@ -1,0 +1,13 @@
+module Changes
+  def self.labels: (Array[Integer] items) -> Array[String]
+  def self.counts: (items: Hash[Symbol, String]) -> Hash[Symbol, Integer]
+  def self.bad_return: (Array[Integer] items) -> Array[String]
+  def self.echo: (Batch items) -> Batch
+  interface _Tagged
+    def tag: () -> Symbol
+  end
+  def self.tagged: (_Tagged items) -> Symbol
+end
+
+class Batch < Array[Integer]
+end
