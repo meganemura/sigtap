@@ -53,7 +53,11 @@ module Sigtap
     def self.blind(error)
       dir = File.expand_path(ENV["SIGTAP_DIR"] || ".sigtap", ROOT)
       Dir.mkdir(dir) unless File.directory?(dir)
-      message = "#{error.class}: #{error.message.to_s.lines.first.to_s.strip}"[0, 300].to_s.scrub
+      # Match Ledger.describe even when an exception overrides message.
+      # @type var detail: Object
+      detail = error.message
+      first = detail.to_s.lines.first.to_s.strip
+      message = "#{error.class}: #{first}"[0, 300].to_s.scrub
       text = message.gsub(/["\\]/) { "\\#{_1}" }.gsub(/[\u0000-\u001f]/) { format("\\u%04x", _1.ord) }
       File.write(File.join(dir, "#{Process.pid}-blind.jsonl"), %({"blind":"#{text}"}\n))
     rescue SystemCallError
@@ -69,7 +73,7 @@ module Sigtap
 
     @waiting = TracePoint.new(:end) do |tp|
       path = tp.path
-      start(tp.self, path) if path && project_code?(File.expand_path(path)) && !from_gemspec?
+      start(tp.self, path) if project_code?(File.expand_path(path)) && !from_gemspec?
     end
 
     # Registered now, before anything else of the process, so it runs after

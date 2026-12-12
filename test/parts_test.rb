@@ -139,6 +139,24 @@ class PartsTest < Minitest::Test
     end
   end
 
+  def test_a_rest_parameter_stops_both_reports_from_guessing_later_positions
+    parameters = [%i[rest items], %i[req last]]
+    optional = RBS::Parser.parse_method_type("(String? first, Integer? last) -> void")
+    untyped = RBS::Parser.parse_method_type("(untyped first, untyped last) -> void")
+
+    refute Sigtap::Narrowing.new.add(:m, "M.m", nil, [optional], parameters)
+    refute Sigtap::Untyped.new.add(:m, "M.m", nil, [untyped], parameters)
+  end
+
+  def test_an_exception_can_override_message_and_return_a_non_string
+    { nil => "", 42 => "42", "  first line  \nsecond line" => "first line" }.each do |message, expected|
+      error = StandardError.new
+      error.define_singleton_method(:message) { message }
+
+      assert_equal "StandardError: #{expected}", Sigtap::Ledger.describe(error)
+    end
+  end
+
   def test_narrowing_takes_a_union_inside_an_optional_apart
     narrowing = Sigtap::Narrowing.new
     method_types = [RBS::Parser.parse_method_type("(?(String | Integer)? a) -> void")]

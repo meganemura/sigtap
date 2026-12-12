@@ -58,7 +58,13 @@ module Sigtap
 
     # An error as a report names it: its class and the first line of its message.
     #: (Exception error) -> String
-    def self.describe(error) = "#{error.class}: #{error.message.to_s.lines.first.to_s.strip}"[0, 300].to_s
+    def self.describe(error)
+      # An exception from the watched code can override message and return nil.
+      # @type var detail: Object
+      detail = error.message
+      first = detail.to_s.lines.first.to_s.strip
+      "#{error.class}: #{first}"[0, 300].to_s
+    end
 
     #: (Symbol what) -> void
     def count(what)

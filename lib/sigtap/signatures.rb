@@ -49,7 +49,7 @@ module Sigtap
         dependencies = YAML.safe_load_file(manifest)&.fetch("dependencies", nil)
         dependencies&.each { |dep| loader.add(library: dep.fetch("name"), version: nil) }
       end
-      @env = RBS::Environment.from_loader(loader).resolve_type_names #: RBS::Environment
+      @env = RBS::Environment.from_loader(loader).resolve_type_names
       @builder = RBS::DefinitionBuilder.new(env: @env) #: RBS::DefinitionBuilder
       @folders = config.signature_dirs.map { File.join(_1, "") } #: Array[String]
       # Every type name the written method types speak of.

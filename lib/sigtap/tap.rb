@@ -56,7 +56,7 @@ module Sigtap
     # How far up the stack a finding looks for the line that entered the checked code.
     STACK = 80
     # Where sigtap's own files are: a frame from there is no caller of the watched code.
-    HERE = "#{__dir__}/" #: String
+    HERE = File.join(__dir__.to_s, "") #: String
     POSITIONAL = %i[req opt rest].freeze #: Array[Symbol]
     # Stands where a return value would in the shape of a call that left by a
     # raise or a throw. No value a method returns is equal to it.
@@ -214,7 +214,7 @@ module Sigtap
       @untyped = config.untyped ? Untyped.new : nil #: Untyped?
       @reached = {} #: Hash[String, bool]
       RBS.logger_level = Logger::FATAL
-      @plan = Plan.read(config.dir) #: Plan
+      @plan = Plan.read(config.dir)
       trouble = @plan.trouble
       @ledger.troubled("signatures", trouble) if trouble
     end
@@ -337,8 +337,8 @@ module Sigtap
           parameters << [firm.include?(local) ? FIRM.fetch(kind, kind) : kind, local]
         end
         if parameters.all? { |_, local| local.to_s.match?(/\A[a-z_]/i) }
-          file, line = body.source_location
-          at = file && "#{@config.place(file)}:#{line}"
+          location = body.source_location
+          at = location && "#{@config.place(location[0])}:#{location[1]}"
           @narrowing&.add(key, label, at, method.method_types, parameters)
           @untyped&.add(key, label, at, method.method_types, parameters)
           trace(key, body, Subject.new(label:, at:, parameters:, method:, checker:))

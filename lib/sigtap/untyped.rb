@@ -43,7 +43,7 @@ module Sigtap
     #: () -> void
     def initialize
       @watches = {} #: Hash[untyped, Watch]
-      @pid = Process.pid #: Integer
+      @pid = Process.pid
     end
 
     # Takes a method whose signature has one overload, and says whether it has such a place.
@@ -118,7 +118,9 @@ module Sigtap
           when :req, :opt then positionals.shift
           when :keyreq, :key then keywords[local]
           # After a rest parameter, a place in the method is no longer a place in the signature.
-          when :rest then positionals.clear && nil
+          when :rest
+            positionals.clear
+            nil
           end
         slots << slot(index, "argument #{local}") if declared && untyped?(declared.type)
       end

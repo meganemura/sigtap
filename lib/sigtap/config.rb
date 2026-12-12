@@ -41,7 +41,7 @@ module Sigtap
       @narrow = narrow
       @untyped = untyped
       @checked = scope.checked.map { File.join(File.expand_path(_1, root), "") } #: Array[String]
-      @home = File.join(root, "") #: String
+      @home = File.join(root, "")
     end
 
     #: () -> Array[String]
