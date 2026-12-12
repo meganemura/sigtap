@@ -17,6 +17,24 @@ class RunTest < Minitest::Test
     [out, err, status.exitstatus]
   end
 
+  def test_a_signature_manifest_supplies_libraries_without_a_steepfile
+    Dir.mktmpdir do |root|
+      %w[lib sig].each { Dir.mkdir(File.join(root, _1)) }
+      File.write(File.join(root, "sig/manifest.yaml"), "dependencies:\n  - name: date\n  - name: ipaddr\n")
+      File.write(File.join(root, "sig/visit.rbs"), <<~RBS)
+        class Visit < Date
+          def self.days: (Array[IPAddr]) -> Array[Date]
+        end
+      RBS
+      File.write(File.join(root, "lib/visit.rb"), "class Visit < Date\n  def self.days(ips) = [1]\nend\n")
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I#{LIB}", EXE, "run", "--", RbConfig.ruby,
+                                       "-Ilib", "-e", "require 'date'; require 'ipaddr'; require 'visit'; Visit.days([])", chdir: root)
+      assert_predicate status, :success?, err
+      assert_includes out, "Visit.days: return expected ::Array[::Date], given Array[Integer]"
+      refute_includes out, "not watched:"
+    end
+  end
+
   def test_a_run_goes_to_its_end_and_lists_each_break_once
     out, err, status = sigtap("shop", "run", "--", RbConfig.ruby, "visit.rb")
 

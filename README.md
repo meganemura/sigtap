@@ -10,6 +10,7 @@ rbs comes with a runtime checker, [RBS::Test](https://github.com/ruby/rbs/blob/m
 - **It checks each shape once.** A check costs far more than the call it checks. sigtap checks a call in full only when its shape is new for the method: the classes of its arguments and of what it returned, and the value itself for a Symbol, `true`, and `false`, because signatures list those (`:asc | :desc`). A shape that broke a signature is checked again on each call, so the number on a finding counts the calls that broke it and no other.
 
 It reads the signature folders, the checked folders, and the libraries from the project's `Steepfile`, so there is nothing to configure in a project that already runs Steep.
+It also loads the RBS libraries listed under `dependencies` in each signature folder's `manifest.yaml`, even without a `Steepfile`.
 
 ## Getting started
 

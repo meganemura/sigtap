@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `sigtap run` loads RBS dependencies from each signature directory's `manifest.yaml`, including in a checkout without a Steepfile.
+
 - The generated RBS marks `Sigtap::Steepfile.collect` private, matching Ruby.
 
 ## [0.1.0] - 2026-12-11

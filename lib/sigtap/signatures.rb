@@ -4,6 +4,7 @@
 require "logger"
 require "pathname"
 require "stringio"
+require "yaml"
 require "rbs"
 require_relative "plan"
 require_relative "ledger"
@@ -38,7 +39,16 @@ module Sigtap
     def initialize(config)
       loader = RBS::EnvironmentLoader.new
       config.scope.libraries.each { loader.add(library: _1, version: nil) }
-      config.signature_dirs.each { loader.add(path: Pathname(_1)) }
+      # RBS reads a gem's manifest when loading it by name. A checkout
+      # is loaded by path, so its own dependencies need to be added here.
+      config.signature_dirs.each do |dir|
+        loader.add(path: Pathname(dir))
+        manifest = File.join(dir, "manifest.yaml")
+        next unless File.file?(manifest)
+
+        dependencies = YAML.safe_load_file(manifest)&.fetch("dependencies", nil)
+        dependencies&.each { |dep| loader.add(library: dep.fetch("name"), version: nil) }
+      end
       @env = RBS::Environment.from_loader(loader).resolve_type_names #: RBS::Environment
       @builder = RBS::DefinitionBuilder.new(env: @env) #: RBS::DefinitionBuilder
       @folders = config.signature_dirs.map { File.join(_1, "") } #: Array[String]
