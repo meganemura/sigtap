@@ -125,11 +125,12 @@ module Sigtap
     #: (RBS::Definition::Method::TypeDef type_def) -> Hash[String, untyped]
     def overload(type_def)
       type = type_def.type
+      # rbs 4.3 can build a method whose parameter or return type is
+      # missing. Keep the error on its class before writing the plan.
+      type.each_type { @builder.validate_type_presence(_1) }
       mention_method_type(type)
       plain = type.update(type_params: type.type_params.map { Plan.param(_1, :invariant, false) })
-      # The checker reads `TypeDef#annotations`, which rbs 4 deprecates and
-      # leaves empty, so the plan keeps what it reads and no more.
-      annotations = type_def.annotations # steep:ignore DeprecatedReference
+      annotations = type_def.each_annotation.to_a
       entry = { "type" => plain.to_s, "annotations" => annotations.map(&:string) } #: Hash[String, untyped]
       entry["variance"] = type.type_params.map { [_1.variance.to_s, _1.unchecked?] } unless plain == type
       entry

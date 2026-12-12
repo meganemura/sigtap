@@ -238,7 +238,14 @@ class PartsTest < Minitest::Test
 
   def plan_of(fixture) = Sigtap::Signatures.plan(Sigtap::Config.from_env({ "SIGTAP_ROOT" => File.join(FIXTURES, fixture) }))
 
-  def checker(builder) = RBS::Test::TypeCheck.new(self_class: Object, builder:, sample_size: 100, unchecked_classes: [], instance_class: Object, class_class: Module)
+  def checker(builder)
+    context = if defined?(RBS::Test::TypeCheck::InstanceContext)
+                { context: RBS::Test::TypeCheck::InstanceContext.of(Object.new) }
+              else
+                { self_class: Object }
+              end
+    RBS::Test::TypeCheck.new(**context, builder:, sample_size: 100, unchecked_classes: [])
+  end
 
   def verdict(checker, value, type)
     [:ok, checker.value(value, type)]
@@ -269,7 +276,10 @@ class PartsTest < Minitest::Test
         type_name = RBS::TypeName.parse("::#{name}")
         { "instance" => :build_instance, "singleton" => :build_singleton }.each do |kind, build|
           definition = begin
-            full.public_send(build, type_name)
+            full.public_send(build, type_name).tap do |built|
+              # Since rbs 4.3, building alone can leave unresolved names.
+              built.each_type { full.validate_type_presence(_1) }
+            end
           rescue RBS::BaseError
             nil
           end

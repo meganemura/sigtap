@@ -74,6 +74,14 @@ module Sigtap
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT = Array.new.freeze #: Array[Finding]
 
+    # One checker serves every receiver of a method. Keep the broad bounds
+    # for instance and class even with the context API introduced in rbs 4.3.
+    Context = Data.define(
+      :self_class,     #: Module
+      :instance_class, #: Module
+      :class_class     #: Module
+    )
+
     # RBS::Test's checker, with what it does to the watched program taken
     # out. It picks the elements of a long list with `rand`, which moves the
     # program's own random numbers on, and it runs an Enumerator to see what
@@ -296,9 +304,9 @@ module Sigtap
       return if signatures.empty?
 
       none = [] #: Array[Module]
-      checker = Checker.new(
-        self_class: owner, builder: @plan.builder, sample_size: COLLECTION_SAMPLE, unchecked_classes: none, instance_class: Object, class_class: Module
-      )
+      context = Context.new(owner, Object, Module)
+      options = RBS::Test::TypeCheck.method_defined?(:context) ? { context: context } : context.to_h
+      checker = Checker.new(**options, builder: @plan.builder, sample_size: COLLECTION_SAMPLE, unchecked_classes: none)
       own = owner.instance_methods(false) + owner.private_instance_methods(false)
       signatures.each do |name, method|
         next unless own.include?(name)

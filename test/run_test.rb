@@ -54,6 +54,33 @@ class RunTest < Minitest::Test
     assert_equal 0, status
   end
 
+  def test_nil_returns_are_allowed_only_by_the_annotated_signatures
+    Dir.mktmpdir do |root|
+      %w[lib sig].each { Dir.mkdir(File.join(root, _1)) }
+      File.write(File.join(root, "sig/lookup.rbs"), <<~RBS)
+        class Lookup
+          %a{implicitly-returns-nil}
+          def find: () -> String
+          def self.fetch: %a{implicitly-returns-nil} () -> String
+          def required: () -> String
+        end
+      RBS
+      File.write(File.join(root, "lib/lookup.rb"), <<~RUBY)
+        class Lookup
+          def find = nil
+          def self.fetch = nil
+          def required = nil
+        end
+      RUBY
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I#{LIB}", EXE, "run", "--", RbConfig.ruby,
+                                       "-Ilib", "-e", "require 'lookup'; Lookup.new.find; Lookup.fetch; Lookup.new.required", chdir: root)
+      assert_predicate status, :success?, err
+      assert_empty err
+      assert_includes out, "Lookup#required: return expected ::String, given nil"
+      assert_includes out, "1 finding: 3 methods"
+    end
+  end
+
   def test_all_checks_every_call
     out, = sigtap("shop", "run", "--sample", "all", "--", RbConfig.ruby, "visit.rb")
 

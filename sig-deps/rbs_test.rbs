@@ -1,12 +1,13 @@
-# rbs 4.2.0 declares neither of these, and types `RBS::Test.call` as void.
 module RBS
   module Test
     def self.call: (untyped receiver, UnboundMethod method, *untyped args) -> untyped
                  | ...
-
-    class TypeCheck
-      attr_reader sample_size: Integer
-      attr_reader builder: RBS::DefinitionBuilder
-    end
   end
+end
+
+# rbs 4.2 omits these readers. Declare them on the subclass so they do
+# not duplicate the definitions on RBS::Test::TypeCheck in rbs 4.3.
+class Sigtap::Tap::Checker
+  attr_reader sample_size: Integer
+  attr_reader builder: RBS::DefinitionBuilder
 end

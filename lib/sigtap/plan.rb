@@ -19,11 +19,16 @@ module Sigtap
 
     # One overload of a method. It stands where RBS::Test's checker expects
     # a `RBS::Definition::Method::TypeDef`: `overloaded_call` reads its
-    # `type`, and `annotations` whose `string` it compares.
+    # `type` and reads annotations via `each_annotation` since rbs 4.3.
     Overload = Data.define(
       :type,       #: RBS::MethodType
       :annotations #: Array[RBS::AST::Annotation]
     )
+
+    class Overload
+      #: () -> Enumerator[RBS::AST::Annotation, Array[RBS::AST::Annotation]]
+      def each_annotation = annotations.each
+    end
 
     # A method's signature. It stands where RBS::Test's checker expects a
     # `RBS::Definition::Method`: `overloaded_call` reads its `defs` and its

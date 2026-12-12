@@ -89,6 +89,23 @@ module Sigtap
     # What a call that kept its signature broke. Most checks end here, so they share one array.
     KEPT: Array[Finding]
 
+    # One checker serves every receiver of a method. Keep the broad bounds
+    # for instance and class even with the context API introduced in rbs 4.3.
+    class Context < Data
+      attr_reader self_class(): Module
+
+      attr_reader instance_class(): Module
+
+      attr_reader class_class(): Module
+
+      def self.new: (Module self_class, Module instance_class, Module class_class) -> instance
+                  | (self_class: Module, instance_class: Module, class_class: Module) -> instance
+
+      def self.members: () -> [ :self_class, :instance_class, :class_class ]
+
+      def members: () -> [ :self_class, :instance_class, :class_class ]
+    end
+
     # RBS::Test's checker, with what it does to the watched program taken
     # out. It picks the elements of a long list with `rand`, which moves the
     # program's own random numbers on, and it runs an Enumerator to see what
