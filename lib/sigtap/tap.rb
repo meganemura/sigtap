@@ -352,20 +352,55 @@ module Sigtap
       end
     end
 
-    # The checker runs at return, when a method such as map! may have
-    # replaced every element. Keep the original slots without calling the
-    # argument's dup or copying the objects it holds. A plain copy would
-    # lose a subclass's type or a singleton method needed by an interface.
-    #: (untyped value) -> untyped
-    def argument_at_call(value)
-      return value unless Array === value || Hash === value
-      return value if FROZEN.bind_call(value)
+    # A method may replace elements before the checker runs at return.
+    # Use one identity map per call, including for a frozen outer container
+    # whose contents can still change. Do not invoke the caller's dup,
+    # hash or eql? or turn a subclass or an interface into a plain copy.
+    class Snapshot
+      # A depth bound protects the stack; the shared slot budget also
+      # bounds work on wide trees, even before sampling chooses a check.
+      DEPTH = 8
+      SLOTS = 400
+      # Even a plain array can have a private singleton override of size.
+      ARRAY_SIZE = Array.instance_method(:size) #: UnboundMethod
+      HASH_SIZE = Hash.instance_method(:size) #: UnboundMethod
 
-      klass = Shape::CLASS_OF.bind_call(value)
-      return value unless Array.equal?(klass) || Hash.equal?(klass)
-      return value unless SINGLETON_METHODS.bind_call(value).empty?
+      #: () -> void
+      def initialize
+        @copies = {} #: Hash[untyped, untyped]
+        @copies.compare_by_identity
+        @remaining = SLOTS
+      end
 
-      Array === value ? Array.new.replace(value) : Hash.new.replace(value)
+      #: (untyped value, ?Integer depth) -> untyped
+      def capture(value, depth = DEPTH)
+        return value unless Array === value || Hash === value
+        existing = @copies[value]
+        return existing if existing
+        return value if depth.zero?
+
+        klass = Shape::CLASS_OF.bind_call(value)
+        return value unless Array.equal?(klass) || Hash.equal?(klass)
+        return value unless SINGLETON_METHODS.bind_call(value).empty?
+
+        # Retain the original shallow snapshot for large arguments, but
+        # never duplicate large collections encountered inside them.
+        size = (Array === value ? ARRAY_SIZE : HASH_SIZE).bind_call(value)
+        descend = size <= @remaining
+        return value if !descend && (depth < DEPTH || FROZEN.bind_call(value))
+
+        copy = Array === value ? Array.new.replace(value) : Hash.new.replace(value)
+        @copies[value] = copy
+        return copy unless descend
+
+        @remaining -= size
+        if Array === copy
+          copy.map! { |item| capture(item, depth - 1) }
+        else
+          copy.transform_values! { |item| capture(item, depth - 1) }
+        end
+        copy
+      end
     end
 
     #: (untyped key, UnboundMethod body, Subject subject) -> void
@@ -385,8 +420,15 @@ module Sigtap
             fiber[RESCUED] = nil
             calls.pop(WIDTH) if calls[-WIDTH].equal?(key)
           end
+          snapshot = nil #: Snapshot?
+          values = locals.map do |local|
+            value = binding.local_variable_get(local)
+            next value unless Array === value || Hash === value
+
+            (snapshot ||= Snapshot.new).capture(value)
+          end
           # In one push: an exception from outside can arrive between any two steps here.
-          calls.push(key, locals.map { argument_at_call(binding.local_variable_get(_1)) }, fiber[RAISED].to_i, fiber[THROWN])
+          calls.push(key, values, fiber[RAISED].to_i, fiber[THROWN])
         elsif (start = calls.rindex { _1.equal?(key) })
           fiber[RESCUED] = nil if fiber[RESCUED].equal?(key)
           # A method let go while it ran leaves its call above this one.

@@ -2,6 +2,8 @@ module Changes
   def self.labels: (Array[Integer] items) -> Array[String]
   def self.counts: (items: Hash[Symbol, String]) -> Hash[Symbol, Integer]
   def self.bad_return: (Array[Integer] items) -> Array[String]
+  def self.nested: (Array[Array[Integer]] groups) -> Array[Array[String]]
+  def self.nested_counts: ({ row: { counts: Hash[Symbol, String] } } groups) -> { row: { counts: Hash[Symbol, Integer] } }
   def self.echo: (Batch items) -> Batch
   interface _Tagged
     def tag: () -> Symbol

@@ -53,6 +53,33 @@ class RunTest < Minitest::Test
     assert_includes out, "0 findings:"
   end
 
+  def test_nested_collections_are_checked_before_their_contents_change
+    source = <<~RUBY
+      require_relative "lib/changes"
+      row = [7]
+      groups = [row, row].freeze
+      raise unless Changes.nested(groups).equal?(groups) && row == ["7"]
+      raise unless groups.first.equal?(groups.last)
+      counts = { books: "two" }
+      data = { row: { counts: counts }.freeze }
+      raise unless Changes.nested_counts(data).equal?(data) && counts == { books: 3 }
+    RUBY
+    out, err, status = sigtap("changes", "run", "--fail", "--", RbConfig.ruby, "-e", source)
+    assert_equal 0, status, out + err
+    assert_includes out, "0 findings:"
+  end
+
+  def test_an_invalid_nested_collection_still_breaks_the_argument_type
+    source = <<~RUBY
+      require_relative "lib/changes"
+      Changes.nested([[7]])
+      Changes.nested([["wrong"]])
+    RUBY
+    out, err, status = sigtap("changes", "run", "--fail", "--", RbConfig.ruby, "-e", source)
+    assert_equal 1, status, out + err
+    assert_includes out, "Changes.nested: argument groups expected ::Array[::Array[::Integer]], given Array[Array[String]] (1 call)"
+  end
+
   def test_sampling_distinguishes_callers_even_when_the_final_shapes_match
     source = <<~RUBY
       require_relative "lib/changes"

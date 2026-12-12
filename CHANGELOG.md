@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Changes inside nested arrays and hash values no longer change the argument type seen by the checker within the snapshot limits. Snapshots preserve cycles and shared references.
+
 - Sigtap now checks the original elements of plain Array and Hash arguments when a method replaces them in place. A method can return the same collection with a different element type.
 
 - A child process that runs checked Ruby code after sigtap writes its report now marks the run incomplete, including when an earlier exit handler makes the first call.

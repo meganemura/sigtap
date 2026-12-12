@@ -4,6 +4,7 @@ require "minitest/autorun"
 require "tmpdir"
 require "sigtap"
 require "sigtap/signatures"
+require "sigtap/tap"
 require "rbs/test"
 
 class PartsTest < Minitest::Test
@@ -15,6 +16,69 @@ class PartsTest < Minitest::Test
     assert_equal "Array[Array[Array]]", Sigtap::Shape.of([[[[1]]]])
     assert_equal "BasicObject", Sigtap::Shape.of(BasicObject.new)
     assert_equal "(anonymous class)", Sigtap::Shape.of(Class.new.new)
+  end
+
+  def test_a_snapshot_preserves_cycles_and_sharing_across_arguments
+    shared = [7]
+    node = { row: shared, second: shared }
+    shared << node
+    snapshot = Sigtap::Tap::Snapshot.new
+    copy = snapshot.capture(node)
+    refute_same node, copy
+    refute_same shared, copy[:row]
+    assert_same copy[:row], copy[:second]
+    assert_same copy[:row], snapshot.capture(shared)
+    assert_same copy, copy[:row].last
+    shared.clear
+    assert_equal 7, copy[:row].first
+  end
+
+  def test_a_snapshot_keeps_special_types_and_does_not_run_user_copy_or_key_methods
+    tagged = []
+    def tagged.dup = raise("dup")
+    def tagged.tag = :ok
+    batch = Class.new(Array).new
+    hidden = [1]
+    class << hidden
+      private
+
+      def size = raise("size")
+    end
+    key = Object.new
+    table = { key => [1] }
+    def key.hash = raise("hash")
+    def key.eql?(_) = raise("eql?")
+
+    copy = Sigtap::Tap::Snapshot.new.capture([tagged, batch, table, hidden])
+    assert_equal [1], copy[3]
+    assert_same tagged, copy[0]
+    assert_same batch, copy[1]
+    assert_same key, copy[2].keys.first
+    refute_same table.values.first, copy[2].values.first
+  end
+
+  def test_snapshot_work_is_bounded_for_deep_and_wide_inputs
+    snapshot = Sigtap::Tap::Snapshot
+    deep = snapshot::DEPTH.times.reduce([1]) { |inner, _| [inner] }
+    saved = snapshot.new.capture(deep)
+    snapshot::DEPTH.times do
+      refute_same deep, saved
+      deep = deep.first
+      saved = saved.first
+    end
+    assert_same deep, saved
+
+    shared = [7]
+    wide = Array.new(snapshot::SLOTS + 1, shared)
+    copy = snapshot.new.capture(wide)
+    refute_same wide, copy
+    assert_same shared, copy.first
+    # Each half fits separately, so this also checks the shared budget.
+    half = Array.new(snapshot::SLOTS / 2, 1)
+    second = half.dup
+    pair = snapshot.new.capture([half, second])
+    refute_same half, pair.first
+    assert_same second, pair.last
   end
 
   def test_sampling_tells_symbols_and_booleans_apart_by_value_and_the_rest_by_class

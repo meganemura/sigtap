@@ -203,12 +203,28 @@ module Sigtap
     # : (Module owner, String prefix, Hash[Symbol, Plan::Signature] signatures) -> void
     def watch: (Module owner, String prefix, Hash[Symbol, Plan::Signature] signatures) -> void
 
-    # The checker runs at return, when a method such as map! may have
-    # replaced every element. Keep the original slots without calling the
-    # argument's dup or copying the objects it holds. A plain copy would
-    # lose a subclass's type or a singleton method needed by an interface.
-    # : (untyped value) -> untyped
-    def argument_at_call: (untyped value) -> untyped
+    # A method may replace elements before the checker runs at return.
+    # Use one identity map per call, including for a frozen outer container
+    # whose contents can still change. Do not invoke the caller's dup,
+    # hash or eql? or turn a subclass or an interface into a plain copy.
+    class Snapshot
+      # A depth bound protects the stack; the shared slot budget also
+      # bounds work on wide trees, even before sampling chooses a check.
+      DEPTH: ::Integer
+
+      SLOTS: ::Integer
+
+      # Even a plain array can have a private singleton override of size.
+      ARRAY_SIZE: UnboundMethod
+
+      HASH_SIZE: UnboundMethod
+
+      # : () -> void
+      def initialize: () -> void
+
+      # : (untyped value, ?Integer depth) -> untyped
+      def capture: (untyped value, ?Integer depth) -> untyped
+    end
 
     # : (untyped key, UnboundMethod body, Subject subject) -> void
     def trace: (untyped key, UnboundMethod body, Subject subject) -> void
