@@ -41,9 +41,19 @@ module Sigtap
     # : (Exception error) -> void
     def self.blind: (Exception error) -> void
 
+    # : (String message) -> void
+    def self.missed: (String message) -> void
+
     # What the process saw is written when it ends, also when a signal ends
     # it. A second signal must not cut the writing short, so it waits.
     # : () -> void
     def self.finish: () -> void
+
+    # A child started by a shell may have already run its command-line -r
+    # files. Their class bodies have ended, and their exit handlers will run
+    # after ours. Keep watching later classes but report the gap even if a
+    # later class starts a ledger. Do not load the Steepfile in this process.
+    # : () -> String?
+    def self.preloaded: () -> String?
   end
 end

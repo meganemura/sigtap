@@ -102,6 +102,71 @@ class RunTest < Minitest::Test
     assert_includes out, "4 findings: 7 methods of 2 classes watched in 1 process, 13 calls"
   end
 
+  def test_a_child_preload_before_rubyopt_makes_the_report_incomplete
+    Dir.mktmpdir do |dir|
+      out, err, status = sigtap("shop", "run", "--fail", "--dir", dir, "--", "sh", "-c",
+                                'exec "$1" -r./exit_visit -e "puts :hello"', "wrapper", RbConfig.ruby)
+
+      assert_equal "", err
+      assert_equal 1, status
+      assert_includes out, "hello\nnot watched: 1 process: lib/shop/pricing.rb loaded before sigtap"
+      assert_includes out, "0 findings: 0 methods of 0 classes watched in 0 processes, 0 calls"
+      methods, _, code = sigtap("shop", "report", dir, "--methods")
+      assert_equal 1, code
+      assert_includes methods, "lib/shop/pricing.rb loaded before sigtap"
+      json, = sigtap("shop", "report", dir, "--json")
+      assert_includes JSON.parse(json.lines.first).fetch("trouble").fetch("message"), "loaded before sigtap"
+    end
+  end
+
+  def test_a_later_class_body_does_not_hide_a_child_preload
+    out, err, status = sigtap("shop", "run", "--fail", "--", "sh", "-c",
+                              'exec "$1" -r./exit_visit -e "$2"', "wrapper", RbConfig.ruby,
+                              'require_relative "lib/shop/cart"; Shop::Cart.new.total')
+
+    assert_equal "", err
+    assert_equal 1, status
+    assert_includes out, "lib/shop/pricing.rb loaded before sigtap"
+    assert_includes out, "watched in 1 process, 2 calls"
+  end
+
+  def test_a_checked_file_the_gemspec_loads_does_not_count_as_a_child_preload
+    Dir.mktmpdir do |root|
+      Dir.mkdir(File.join(root, "lib"))
+      File.write(File.join(root, "Gemfile"), "gemspec\n")
+      File.write(File.join(root, "lib/metadata.rb"), "module Example; VERSION = '1.0.0'; end\n")
+      File.write(File.join(root, "example.gemspec"), <<~RUBY)
+        require_relative "lib/metadata"
+        Gem::Specification.new do |s|
+          s.name = "example"
+          s.version = Example::VERSION
+          s.authors = ["Example"]
+          s.summary = "Example"
+        end
+      RUBY
+      env = {
+        "BUNDLE_GEMFILE" => File.join(root, "Gemfile"), "BUNDLE_LOCKFILE" => File.join(root, "Gemfile.lock"),
+        "BUNDLE_FROZEN" => "false", "BUNDLE_DEPLOYMENT" => "false",
+        "SIGTAP_CHECKED" => "lib", "SIGTAP_ROOT" => root, "SIGTAP_DIR" => root,
+        "RUBYOPT" => "-rbundler/setup -r#{LIB}/sigtap/setup"
+      }
+      out, err, status = Open3.capture3(env, RbConfig.ruby, "-e", "puts Example::VERSION", chdir: root)
+      assert_predicate status, :success?, err
+      assert_includes out, "1.0.0"
+      assert_empty Dir[File.join(root, "*.jsonl")]
+    end
+  end
+
+  def test_loading_a_library_outside_the_checked_folders_is_not_a_missed_preload
+    out, err, status = sigtap("shop", "run", "--fail", "--", "sh", "-c",
+                              'exec "$1" -rset -e "puts :hello"', "wrapper", RbConfig.ruby)
+
+    assert_equal "", err
+    assert_equal 0, status
+    assert_includes out, "hello"
+    refute_includes out, "not watched:"
+  end
+
   def test_all_checks_every_call
     out, = sigtap("shop", "run", "--sample", "all", "--", RbConfig.ruby, "visit.rb")
 

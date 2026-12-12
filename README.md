@@ -129,6 +129,11 @@ not watched: 1 process: Gem::ConflictError: Unable to activate rbs-4.2.0, becaus
 
 sigtap loads rbs inside the watched process, so the process must be able to load it. The process of this line was a test started without `bundle exec`: it had loaded the prism that comes with Ruby before sigtap asked for the rbs of the bundle. The last line does not count such a process, and `--fail` takes the line for a reason to fail: a run that saw nothing has shown nothing.
 
+When a child process runs `ruby -r` through a shell, Ruby can load a checked file before sigtap starts.
+The report names the first such file and `--fail` exits with 1 even if sigtap watched later calls.
+An exit handler registered by that file may run after sigtap writes its report.
+Run `sigtap run -- ruby -r./helper test.rb` directly or move the `require` into the script to watch those calls.
+
 `--methods` names each of them, and each method that was watched:
 
 ```

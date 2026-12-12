@@ -73,7 +73,9 @@ module Sigtap
       plan = File.join(dir, Plan::FILE)
       (Dir[File.join(dir, "*.jsonl")] + Dir[plan]).each { File.delete(_1) }
       env = watching(dir, options)
-      Plan.write(dir, Signatures.plan(Config.from_env(env)))
+      config = Config.from_env(env)
+      env["SIGTAP_CHECKED"] = config.scope.checked.join(File::PATH_SEPARATOR)
+      Plan.write(dir, Signatures.plan(config))
       status = run_to_its_end(env, command)
       FileUtils.rm_f(plan)
       report = Report.read([dir])

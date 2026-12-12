@@ -51,13 +51,17 @@ module Sigtap
     # row is written by hand.
     #: (Exception error) -> void
     def self.blind(error)
-      dir = File.expand_path(ENV["SIGTAP_DIR"] || ".sigtap", ROOT)
-      Dir.mkdir(dir) unless File.directory?(dir)
       # Match Ledger.describe even when an exception overrides message.
       # @type var detail: Object
       detail = error.message
       first = detail.to_s.lines.first.to_s.strip
-      message = "#{error.class}: #{first}"[0, 300].to_s.scrub
+      missed("#{error.class}: #{first}"[0, 300].to_s.scrub)
+    end
+
+    #: (String message) -> void
+    def self.missed(message)
+      dir = File.expand_path(ENV["SIGTAP_DIR"] || ".sigtap", ROOT)
+      Dir.mkdir(dir) unless File.directory?(dir)
       text = message.gsub(/["\\]/) { "\\#{_1}" }.gsub(/[\u0000-\u001f]/) { format("\\u%04x", _1.ord) }
       File.write(File.join(dir, "#{Process.pid}-blind.jsonl"), %({"blind":"#{text}"}\n))
     rescue SystemCallError
@@ -76,8 +80,36 @@ module Sigtap
       start(tp.self, path) if project_code?(File.expand_path(path)) && !from_gemspec?
     end
 
-    # Registered now, before anything else of the process, so it runs after
-    # every other `at_exit`: Minitest runs its tests in one.
+    # A child started by a shell may have already run its command-line -r
+    # files. Their class bodies have ended, and their exit handlers will run
+    # after ours. Keep watching later classes but report the gap even if a
+    # later class starts a ledger. Do not load the Steepfile in this process.
+    #: () -> String?
+    def self.preloaded
+      folders = ENV.fetch("SIGTAP_CHECKED", "").split(File::PATH_SEPARATOR).map { File.join(File.expand_path(_1, ROOT), "") }
+      return if folders.empty?
+
+      # Bundler reads the gemspec between loading bundler.rb and finishing
+      # bundler/setup.rb. Ignore its requires (often the version constant),
+      # keeping project files on either side of that interval.
+      features = $LOADED_FEATURES
+      setup = features.find { |file| file.end_with?("/bundler/setup.rb") }
+      if setup
+        first = features.index(setup.delete_suffix("/setup.rb") + ".rb")
+        last = features.index(setup)
+        features = features.take(first) + features.drop(last + 1) if first && last && first < last
+      end
+      features.find do |path|
+        path.end_with?(".rb") && project_code?(path) && folders.any? { |folder| path.start_with?(folder) }
+      end
+    end
+
+    if (path = preloaded)
+      missed("#{path.delete_prefix(ROOT)} loaded before sigtap. Calls made at exit or before setup may be missing.")
+    end
+
+    # Register before the program starts so later exit handlers, such as
+    # the one Minitest uses to run its tests, run before we write the ledger.
     at_exit { finish }
     @waiting.enable
   end

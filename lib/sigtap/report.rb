@@ -185,6 +185,7 @@ module Sigtap
     #: () -> String
     def to_methods_text
       lines = watched.map { released.include?(_1) ? "watched, then let go: #{_1}" : "watched: #{_1}" }
+      lines += troubles.map { |subject, message| "not watched: #{subject}: #{message}" }
       lines += unwatched.map { |label, why| "not watched: #{label}: #{REASONS.fetch(why).first}" }
       lines.join("\n") + "\n"
     end

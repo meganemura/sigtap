@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `sigtap run` reports when a child process loaded a checked Ruby file before sigtap started. With `--fail`, an incomplete run now exits with 1 if the command passed.
+
 - `sigtap run -- ruby -r...` watches project classes as they load, including calls made by their exit handlers.
 
 - The gem's RBS manifest loads the signatures it references from `rbs`, `logger`, `prism`, `optparse`, `stringio`.
