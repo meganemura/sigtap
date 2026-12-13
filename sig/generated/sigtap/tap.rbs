@@ -121,6 +121,10 @@ module Sigtap
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR: RBS::TypeName
 
+      @classes: Hash[untyped, Module?]
+
+      @aliases: Hash[untyped, untyped]
+
       # : (**untyped) -> void
       def initialize: (**untyped) -> void
 
@@ -167,6 +171,26 @@ module Sigtap
 
     # : (Config config, Ledger ledger) -> Tap
     def self.start: (Config config, Ledger ledger) -> Tap
+
+    @config: Config
+
+    @ledger: Ledger
+
+    @sampling: Sampling::All | Sampling::NewShapes
+
+    @lock: Thread::Mutex
+
+    @watched: Hash[untyped, TracePoint]
+
+    @defaults: Defaults
+
+    @narrowing: Narrowing?
+
+    @untyped: Untyped?
+
+    @reached: Hash[String, bool]
+
+    @plan: Plan
 
     # : (Config config, Ledger ledger) -> void
     def initialize: (Config config, Ledger ledger) -> void
@@ -218,6 +242,10 @@ module Sigtap
       ARRAY_SIZE: UnboundMethod
 
       HASH_SIZE: UnboundMethod
+
+      @copies: Hash[untyped, untyped]
+
+      @remaining: Integer
 
       # : () -> void
       def initialize: () -> void

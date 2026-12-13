@@ -96,11 +96,14 @@ module Sigtap
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR = RBS::TypeName.parse("::Enumerator") #: RBS::TypeName
 
+      # @rbs @classes: Hash[untyped, Module?]
+      # @rbs @aliases: Hash[untyped, untyped]
+
       #: (**untyped) -> void
       def initialize(**)
         super
         # By the type itself: a type in a signature is one object for as long as the process runs.
-        @classes = {} #: Hash[untyped, Module]
+        @classes = {} #: Hash[untyped, Module?]
         @aliases = {} #: Hash[untyped, untyped]
         @classes.compare_by_identity
         @aliases.compare_by_identity
@@ -206,6 +209,17 @@ module Sigtap
       tap
     end
 
+    # @rbs @config: Config
+    # @rbs @ledger: Ledger
+    # @rbs @sampling: Sampling::All | Sampling::NewShapes
+    # @rbs @lock: Thread::Mutex
+    # @rbs @watched: Hash[untyped, TracePoint]
+    # @rbs @defaults: Defaults
+    # @rbs @narrowing: Narrowing?
+    # @rbs @untyped: Untyped?
+    # @rbs @reached: Hash[String, bool]
+    # @rbs @plan: Plan
+
     #: (Config config, Ledger ledger) -> void
     def initialize(config, ledger)
       @config = config
@@ -261,7 +275,7 @@ module Sigtap
         # that, and the classes inside it wait for their own bodies.
         trouble = @plan.trouble_of(name)
         trouble ? @ledger.troubled(name, trouble) : bodiless(klass, name, path)
-      rescue *THEIRS
+      rescue SignalException, SystemExit, NoMemoryError
         raise
       rescue Exception => e # rubocop:disable Lint/RescueException
         @ledger.trouble(name, e)
@@ -364,6 +378,9 @@ module Sigtap
       # Even a plain array can have a private singleton override of size.
       ARRAY_SIZE = Array.instance_method(:size) #: UnboundMethod
       HASH_SIZE = Hash.instance_method(:size) #: UnboundMethod
+
+      # @rbs @copies: Hash[untyped, untyped]
+      # @rbs @remaining: Integer
 
       #: () -> void
       def initialize
@@ -498,7 +515,7 @@ module Sigtap
           @watched[key]&.disable
           @ledger.released(subject.label)
         end
-      rescue *THEIRS
+      rescue SignalException, SystemExit, NoMemoryError
         raise
       rescue Exception => e # rubocop:disable Lint/RescueException
         @ledger.trouble(subject.label, e)
