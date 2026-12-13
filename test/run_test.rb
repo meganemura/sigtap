@@ -376,8 +376,7 @@ class RunTest < Minitest::Test
     plain, = Open3.capture2(RbConfig.ruby, "lib/edges.rb", chdir: File.expand_path("fixtures/edges", __dir__))
     out, = sigtap("edges", "run", "--sample", "all", "--", RbConfig.ruby, "lib/edges.rb")
 
-    # Ruby 3.3 names the caller `main`, later ones `Object#main`.
-    assert_match(/\A(Object#)?main\nthrown\nrefused\n/, plain)
+    assert_match(/\AObject#main\nthrown\nrefused\n/, plain)
     assert_equal <<~TEXT, out.delete_prefix(plain)
       Edges.greet: argument loud expected bool, given nil (1 call)
         at lib/edges.rb:16, called from lib/edges.rb:67

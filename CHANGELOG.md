@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The gem needs Ruby 3.4 or later. Ruby 3.3 is no longer supported.
 - `run --dir` now exits with status 2 before starting the command if the directory contains `plan.json` or JSON Lines files. Earlier versions deleted them. Both `run` and `report` treat directory names literally.
 
 - An exception message with invalid bytes no longer prevents a process from reporting what it saw. Sigtap replaces unreadable bytes before writing UTF-8.
