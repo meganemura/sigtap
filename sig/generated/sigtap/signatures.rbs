@@ -22,6 +22,16 @@ module Sigtap
     # : (Config config) -> Hash[String, untyped]
     def self.plan: (Config config) -> Hash[String, untyped]
 
+    @built: Hash[[ String, String, String ], Array[RBS::MethodType]]
+
+    @names: Hash[RBS::TypeName, bool]
+
+    @folders: Array[String]
+
+    @builder: RBS::DefinitionBuilder
+
+    @env: RBS::Environment
+
     # : (Config config) -> void
     def initialize: (Config config) -> void
 

@@ -35,6 +35,12 @@ module Sigtap
       { "trouble" => Ledger.describe(e) }
     end
 
+    # @rbs @env: RBS::Environment
+    # @rbs @builder: RBS::DefinitionBuilder
+    # @rbs @folders: Array[String]
+    # @rbs @names: Hash[RBS::TypeName, bool]
+    # @rbs @built: Hash[[String, String, String], Array[RBS::MethodType]]
+
     #: (Config config) -> void
     def initialize(config)
       loader = RBS::EnvironmentLoader.new
@@ -98,7 +104,7 @@ module Sigtap
         KINDS.each do |kind, build|
           table[kind] = methods(name, kind, @builder.public_send(build, type_name), type_name)
         end
-      rescue *THEIRS
+      rescue SignalException, SystemExit, NoMemoryError
         raise
       rescue Exception => e # rubocop:disable Lint/RescueException
         table["trouble"] = Ledger.describe(e)
