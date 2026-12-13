@@ -40,6 +40,9 @@ module Sigtap
       more || sorted.size > KEEP ? sorted.first(KEEP) << MORE : sorted
     end
 
+    # @rbs @watches: Hash[untyped, Watch]
+    # @rbs @pid: Integer
+
     #: () -> void
     def initialize
       @watches = {} #: Hash[untyped, Watch]

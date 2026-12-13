@@ -46,6 +46,10 @@ module Sigtap
     # : (Array[String] shapes) -> Array[String]
     def self.listed: (Array[String] shapes) -> Array[String]
 
+    @watches: Hash[untyped, Watch]
+
+    @pid: Integer
+
     # : () -> void
     def initialize: () -> void
 
