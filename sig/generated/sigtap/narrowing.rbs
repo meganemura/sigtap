@@ -38,6 +38,10 @@ module Sigtap
                   | (?label: String, ?at: String?, ?slots: Array[Slot], ?calls: Integer, ?left: Integer) -> instance
     end
 
+    @watches: Hash[untyped, Watch]
+
+    @pid: Integer
+
     # : () -> void
     def initialize: () -> void
 

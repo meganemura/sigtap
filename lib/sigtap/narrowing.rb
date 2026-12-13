@@ -28,6 +28,9 @@ module Sigtap
       :left   #: Integer
     )
 
+    # @rbs @watches: Hash[untyped, Watch]
+    # @rbs @pid: Integer
+
     #: () -> void
     def initialize
       @watches = {} #: Hash[untyped, Watch]
