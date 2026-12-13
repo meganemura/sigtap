@@ -9,6 +9,14 @@ module Sigtap
     # sigtap never watches itself: its ledger would be watched while it writes what it saw.
     OWN = File.join(File.expand_path("..", __dir__.to_s), "") #: String
 
+    # @rbs!
+    #   interface _Env
+    #     def []: (String) -> String?
+    #   end
+
+    # @rbs @checked: Array[String]
+    # @rbs @home: String
+
     attr_reader :root #: String
     attr_reader :scope #: Steepfile::Scope
     attr_reader :skips #: Array[String]
@@ -17,7 +25,7 @@ module Sigtap
     attr_reader :narrow #: bool
     attr_reader :untyped #: bool
 
-    #: (?Hash[String, String?] env) -> Config
+    #: (?_Env env) -> Config
     def self.from_env(env = ENV)
       root = File.expand_path(env["SIGTAP_ROOT"] || Dir.pwd)
       new(

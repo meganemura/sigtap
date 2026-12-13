@@ -500,4 +500,33 @@ class PartsTest < Minitest::Test
       assert_includes error.message, "`sigtap run`"
     end
   end
+
+  def test_config_from_env_resolves_defaults_sample_and_relative_paths
+    shop = File.join(FIXTURES, "shop")
+    default = Sigtap::Config.from_env({ "SIGTAP_ROOT" => shop })
+    assert_equal shop, default.root
+    assert_equal Sigtap::Sampling::DEFAULT, default.sample
+    assert_equal File.join(shop, ".sigtap"), default.dir
+    assert_equal [], default.skips
+    refute default.narrow
+    refute default.untyped
+    assert default.checked?(File.join(shop, "lib/shop/pricing.rb"))
+    assert default.beside_checked?(File.join(shop, "visit.rb"))
+    assert_equal "lib/shop/pricing.rb", default.place(File.join(shop, "lib/shop/pricing.rb"))
+
+    custom = Sigtap::Config.from_env({
+      "SIGTAP_ROOT" => shop,
+      "SIGTAP_SAMPLE" => "all",
+      "SIGTAP_DIR" => "tmp/out",
+      "SIGTAP_SKIP" => "Shop::Cart, Shop::Pricing#label ",
+      "SIGTAP_NARROW" => "1",
+      "SIGTAP_UNTYPED" => "1"
+    })
+    assert_equal "all", custom.sample
+    assert_equal File.join(shop, "tmp/out"), custom.dir
+    assert_equal %w[Shop::Cart Shop::Pricing#label], custom.skips
+    assert custom.narrow
+    assert custom.untyped
+    refute custom.watch_class?("Shop::Cart", File.join(shop, "lib/shop/cart.rb"))
+  end
 end

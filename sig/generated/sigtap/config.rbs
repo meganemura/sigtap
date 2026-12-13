@@ -8,6 +8,14 @@ module Sigtap
     # sigtap never watches itself: its ledger would be watched while it writes what it saw.
     OWN: String
 
+    interface _Env
+      def []: (String) -> String?
+    end
+
+    @home: String
+
+    @checked: Array[String]
+
     attr_reader root: String
 
     attr_reader scope: Steepfile::Scope
@@ -22,8 +30,8 @@ module Sigtap
 
     attr_reader untyped: bool
 
-    # : (?Hash[String, String?] env) -> Config
-    def self.from_env: (?Hash[String, String?] env) -> Config
+    # : (?_Env env) -> Config
+    def self.from_env: (?_Env env) -> Config
 
     # : (root: String, scope: Steepfile::Scope, skips: Array[String], sample: String, dir: String, narrow: bool, untyped: bool) -> void
     def initialize: (root: String, scope: Steepfile::Scope, skips: Array[String], sample: String, dir: String, narrow: bool, untyped: bool) -> void
