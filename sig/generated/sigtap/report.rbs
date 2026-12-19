@@ -86,6 +86,9 @@ module Sigtap
 
     attr_reader refused: Array[Row]
 
+    # Each hypothesis a run refuted: its name, the method, and what answers in its place.
+    attr_reader refuted: Array[[ String, String, String ]]
+
     attr_reader troubles: Array[[ String, String ]]
 
     attr_reader narrows: Array[Narrow]
@@ -107,8 +110,8 @@ module Sigtap
     # : (Array[String] dirs) -> Report
     def self.read: (Array[String] dirs) -> Report
 
-    # : (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer]) -> void
-    def initialize: (rows: Array[Row], refused: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer]) -> void
+    # : (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[String, String, String]]) -> void
+    def initialize: (rows: Array[Row], refused: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[ String, String, String ]]) -> void
 
     # : () -> bool
     def clean?: () -> bool

@@ -182,6 +182,8 @@ module Sigtap
 
     @watched: Hash[untyped, TracePoint]
 
+    @static: Hash[untyped, [ String, UnboundMethod ]]
+
     @defaults: Defaults
 
     @narrowing: Narrowing?
@@ -201,6 +203,18 @@ module Sigtap
     # project wrote a signature for), and the rows of `--narrow` and `--untyped`.
     # : () -> Array[Hash[String, untyped]]
     def rows: () -> Array[Hash[String, untyped]]
+
+    # The annotation of a signature derived under the static hypothesis:
+    # the def a static reading of the source found is what answers.
+    STATIC: String
+
+    # The methods under the static hypothesis whose body, at the end of the
+    # process, is no longer the one their class body ended with: another
+    # definition replaced it, a module prepended to the class answers
+    # ahead of it, or it was removed. Each refutes the hypothesis, and with
+    # it every type derived under it.
+    # : () -> Array[Hash[String, untyped]]
+    def refuted: () -> Array[Hash[String, untyped]]
 
     # A class is watched when its body ends: its methods exist by then.
     # : () -> void

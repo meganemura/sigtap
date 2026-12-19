@@ -20,6 +20,26 @@ class RunTest < Minitest::Test
     [out, err, status.exitstatus]
   end
 
+  # A signature read under the static hypothesis holds only while the def
+  # it was read from answers: a later define_method refutes it.
+  def test_a_replaced_def_refutes_the_static_hypothesis
+    Dir.mktmpdir do |root|
+      %w[lib sig].each { Dir.mkdir(File.join(root, _1)) }
+      File.write(File.join(root, "sig/box.rbs"), <<~RBS)
+        class Box
+          %a{hypothesis: H_static} def size: () -> Integer
+          %a{hypothesis: H_static} def name: () -> String
+        end
+      RBS
+      File.write(File.join(root, "lib/box.rb"), "class Box\n  def size = 3\n  def name = \"box\"\nend\n")
+      script = "require 'box'; Box.new.size; Box.send(:define_method, :size) { 4 }; Box.new.size; Box.new.name"
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I#{LIB}", EXE, "run", "--", RbConfig.ruby, "-Ilib", "-e", script, chdir: root)
+      assert_predicate status, :success?, err
+      assert_includes out, "refuted: H_static: Box#size is answered by -e:1, not the def its signature was read from"
+      refute_includes out, "Box#name is answered"
+    end
+  end
+
   def test_a_signature_manifest_supplies_libraries_without_a_steepfile
     Dir.mktmpdir do |root|
       %w[lib sig].each { Dir.mkdir(File.join(root, _1)) }

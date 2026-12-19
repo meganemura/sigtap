@@ -55,6 +55,8 @@ module Sigtap
 
     attr_reader :rows #: Array[Row]
     attr_reader :refused #: Array[Row]
+    # Each hypothesis a run refuted: its name, the method, and what answers in its place.
+    attr_reader :refuted #: Array[[String, String, String]]
     attr_reader :troubles #: Array[[String, String]]
     attr_reader :narrows #: Array[Narrow]
     attr_reader :untyped #: Array[UntypedPlace]
@@ -80,6 +82,7 @@ module Sigtap
       reached = [] #: Array[String]
       elsewhere = [] #: Array[String]
       blind = Hash.new(0) #: Hash[String, Integer]
+      refuted = {} #: Hash[[String, String, String], bool]
       files = dirs.flat_map { |dir| Dir.glob("*.jsonl", base: dir).map { File.join(dir, _1) } }
       files.each do |file|
         File.foreach(file) do |line|
@@ -116,6 +119,8 @@ module Sigtap
             d.each { |name, n| called[name] += n }
           elsif (c = entry["counts"])
             c.each { |name, n| counts[name] += n }
+          elsif (x = entry["refuted"])
+            refuted[[x["hypothesis"], x["method"], x["answers"]]] = true
           elsif (b = entry["blind"])
             blind[b] += 1
           end
@@ -149,12 +154,14 @@ module Sigtap
         released: released.sort,
         counts: counts,
         called: called,
-        processes: files.size - blind.values.sum
+        processes: files.size - blind.values.sum,
+        refuted: refuted.keys.sort
       )
     end
 
-    #: (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer]) -> void
-    def initialize(rows:, refused:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:, called: {})
+    #: (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[String, String, String]]) -> void
+    def initialize(rows:, refused:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:, called: {}, refuted: [])
+      @refuted = refuted
       @rows = rows
       @refused = refused
       @troubles = troubles
@@ -169,12 +176,13 @@ module Sigtap
     end
 
     #: () -> bool
-    def clean? = rows.empty? && troubles.empty?
+    def clean? = rows.empty? && troubles.empty? && refuted.empty?
 
     #: () -> String
     def to_text
       lines = rows.flat_map { finding_lines(_1) }
       lines += refused.flat_map { finding_lines(_1, "refused: ") }
+      lines += refuted.map { |hypothesis, method, answers| "refuted: #{hypothesis}: #{method} is answered by #{answers}, not the def its signature was read from" }
       lines += troubles.map { |subject, message| "not watched: #{subject}: #{message}" }
       lines += narrows.map { narrow_line(_1) }
       lines += untyped.map { untyped_line(_1) }
@@ -201,6 +209,7 @@ module Sigtap
     def to_json_lines
       entries = rows.map { { "finding" => _1.to_h.transform_keys(&:to_s) } } +
         refused.map { { "refused" => _1.to_h.transform_keys(&:to_s) } } +
+        refuted.map { |hypothesis, method, answers| { "refuted" => { "hypothesis" => hypothesis, "method" => method, "answers" => answers } } } +
         troubles.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
         narrows.map { { "narrow" => _1.to_h.transform_keys(&:to_s) } } +
         untyped.map { { "untyped" => _1.to_h.transform_keys(&:to_s) } } +
