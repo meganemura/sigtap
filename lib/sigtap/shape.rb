@@ -45,11 +45,14 @@ module Sigtap
     # of one class differ in whether they keep it, so a Symbol and a boolean
     # stand for themselves. A program has few of them, where it has no end of
     # strings and numbers. This is kept in memory only: a report gets `of`.
-    #: (untyped value) -> (String | Symbol | bool)
+    # Any other plain value stands for its class itself: the same split as
+    # its name, without building a string on each call of a hot method.
+    #: (untyped value) -> (String | Symbol | bool | Module | nil)
     def self.sampled(value)
       case value
-      when Symbol, true, false then value
-      else of(value)
+      when Symbol, true, false, nil then value
+      when Array, Hash then of(value)
+      else CLASS_OF.bind_call(value)
       end
     end
 

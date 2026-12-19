@@ -115,7 +115,7 @@ class PartsTest < Minitest::Test
 
   def test_sampling_tells_symbols_and_booleans_apart_by_value_and_the_rest_by_class
     assert_equal [:asc, :desc, true, false], [:asc, :desc, true, false].map { Sigtap::Shape.sampled(_1) }
-    assert_equal %w[String Integer nil Array[Symbol]], ["a", 1, nil, [:asc]].map { Sigtap::Shape.sampled(_1) }
+    assert_equal [String, Integer, nil, "Array[Symbol]"], ["a", 1, nil, [:asc]].map { Sigtap::Shape.sampled(_1) }
   end
 
   def test_an_empty_collection_names_no_element
