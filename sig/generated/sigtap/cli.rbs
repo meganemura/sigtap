@@ -10,9 +10,9 @@ module Sigtap
     # : (Array[String] argv, ?out: IO | StringIO, ?err: IO | StringIO) -> Integer
     def self.run: (Array[String] argv, ?out: IO | StringIO, ?err: IO | StringIO) -> Integer
 
-    @out: IO | StringIO
-
     @err: IO | StringIO
+
+    @out: IO | StringIO
 
     # : (out: IO | StringIO, err: IO | StringIO) -> void
     def initialize: (out: IO | StringIO, err: IO | StringIO) -> void
@@ -53,6 +53,20 @@ module Sigtap
 
     # : (Array[String] argv) -> Integer
     def report: (Array[String] argv) -> Integer
+
+    # The findings of NEW that BASE does not have, and the ones BASE had that
+    # NEW does not, so a gate can ask a machine whether a change added a
+    # break. Each side is a folder a run kept with --dir, or the lines
+    # `--json` printed. A finding is the same when its method, the kind and
+    # name of the place, and the type expected there are.
+    # : (Array[String] argv) -> Integer
+    def diff: (Array[String] argv) -> Integer
+
+    # : (String path) -> Hash[Array[untyped], Hash[String, untyped]]
+    def findings: (String path) -> Hash[Array[untyped], Hash[String, untyped]]
+
+    # : (Hash[String, untyped] row) -> String
+    def finding_line: (Hash[String, untyped] row) -> String
 
     # : (Report report, Hash[Symbol, untyped] options) -> void
     def print: (Report report, Hash[Symbol, untyped] options) -> void

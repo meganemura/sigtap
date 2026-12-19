@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `sigtap diff BASE NEW` lists the findings a run added and the ones it lost against another, from `--dir` folders or `--json` output, and exits 1 when one is new.
+- `--methods` gives each watched method the calls the run made of it, and says `never called` for one it made none of. `--json` lists the watched methods with the same counts.
+- A `Steepfile` that checks a file, such as `check "lib/shop/cart.rb"`, now has that file watched. Earlier versions read every entry as a folder and watched nothing for a file.
 - The gem needs Ruby 3.4 or later. Ruby 3.3 is no longer supported.
 - `run --dir` now exits with status 2 before starting the command if the directory contains `plan.json` or JSON Lines files. Earlier versions deleted them. Both `run` and `report` treat directory names literally.
 

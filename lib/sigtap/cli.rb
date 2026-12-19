@@ -5,6 +5,7 @@ require "optparse"
 require "rbconfig"
 require "tmpdir"
 require "fileutils"
+require "json"
 
 module Sigtap
   # The `sigtap` command. `run` starts a command with watching on in every
@@ -14,6 +15,7 @@ module Sigtap
     USAGE = <<~TEXT
       Usage: sigtap run [options] -- COMMAND...
              sigtap report DIR [--json] [--methods]
+             sigtap diff BASE NEW [--json]
 
       run options:
     TEXT
@@ -35,6 +37,7 @@ module Sigtap
       case argv.first
       when "run" then run_command(argv.drop(1))
       when "report" then report(argv.drop(1))
+      when "diff" then diff(argv.drop(1))
       else
         @err.puts(run_options({}).help)
         2
@@ -166,6 +169,50 @@ module Sigtap
       report = Report.read([dir])
       print(report, options)
       report.clean? ? 0 : 1
+    end
+
+    # The findings of NEW that BASE does not have, and the ones BASE had that
+    # NEW does not, so a gate can ask a machine whether a change added a
+    # break. Each side is a folder a run kept with --dir, or the lines
+    # `--json` printed. A finding is the same when its method, the kind and
+    # name of the place, and the type expected there are.
+    #: (Array[String] argv) -> Integer
+    def diff(argv)
+      json = !argv.delete("--json").nil?
+      base, new = argv
+      unless base && new && File.exist?(base) && File.exist?(new)
+        @err.puts(run_options({}).help)
+        return 2
+      end
+      before = findings(base)
+      after = findings(new)
+      added = after.reject { |key, _| before.key?(key) }.values
+      gone = before.reject { |key, _| after.key?(key) }.values
+      if json
+        @out.print((added.map { { "new" => _1 } } + gone.map { { "gone" => _1 } } + [{ "summary" => { "new" => added.size, "gone" => gone.size } }]).map { JSON.generate(_1) }.join("\n") + "\n")
+      else
+        added.each { @out.puts "new: #{finding_line(_1)}" }
+        gone.each { @out.puts "gone: #{finding_line(_1)}" }
+        @out.puts "#{added.size} new, #{gone.size} gone"
+      end
+      added.empty? ? 0 : 1
+    end
+
+    #: (String path) -> Hash[Array[untyped], Hash[String, untyped]]
+    def findings(path)
+      rows =
+        if File.directory?(path)
+          Report.read([path]).rows.map { _1.to_h.transform_keys(&:to_s) }
+        else
+          File.readlines(path).filter_map { JSON.parse(_1)["finding"] rescue nil }
+        end
+      rows.to_h { [_1.values_at("method", "kind", "name", "expected"), _1] }
+    end
+
+    #: (Hash[String, untyped] row) -> String
+    def finding_line(row)
+      given = Array(row["given"])
+      "#{row["method"]}: #{[row["kind"], row["name"]].compact.join(" ")} expected #{row["expected"]}#{", given #{given.join(" | ")}" unless given.empty?}"
     end
 
     #: (Report report, Hash[Symbol, untyped] options) -> void

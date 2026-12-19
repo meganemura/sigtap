@@ -64,10 +64,11 @@ A TERM sent to `sigtap run` goes on to the command. sigtap waits for the command
   - `--untyped`: also list where a signature says `untyped`, with the shapes the calls gave there. See below.
   - `--fail`: If the command succeeds, exit with status 1 when sigtap finds a signature mismatch or reports a monitoring error (`trouble` in JSON). If the command fails, keep its exit status.
   - `--json`: print the report as JSON lines.
-  - `--methods`: print every method by name in place of the report: the ones that were watched, and the ones that were not, each with its reason.
+  - `--methods`: print every method by name in place of the report: the ones that were watched, each with the calls the run made of it (`never called` for none), and the ones that were not, each with its reason. A type the run vouches for is the type of a method it called.
   - `--dir DIR`: keep the file each process wrote in DIR.
     Use a fresh directory. If it contains `plan.json` or a `*.jsonl` file, sigtap leaves the files in place and exits 2 before starting the command.
 - `sigtap report DIR [--json] [--methods]` prints the report of a folder that `run --dir` left. It exits 1 for a signature mismatch or a monitoring error. Suggestions alone leave the exit status at 0.
+- `sigtap diff BASE NEW [--json]` lists the findings NEW has and BASE does not (`new:`) and the ones BASE had and NEW does not (`gone:`). Each side is a folder `run --dir` left or the output of `--json`. A finding is the same when its method, its place, and the type expected there are. It exits 1 when a finding is new, so a script can ask whether a change added a break.
 
 ## Signatures that allow more than the calls use
 
@@ -103,7 +104,7 @@ sigtap looks at the arguments and the return value of a method whose signature h
 
 ## What is watched
 
-A method is watched when its class body is in a folder the `Steepfile` checks (`check "lib"`), a signature folder (`signature "sig"`) declares it, and it is written in Ruby. Without a `Steepfile`, the folders are `lib` and `sig`. A method marked `%a{rbs:test:skip}` in its signature is left alone.
+A method is watched when its class body is in a folder or a file the `Steepfile` checks (`check "lib"`, `check "lib/shop/cart.rb"`), a signature folder (`signature "sig"`) declares it, and it is written in Ruby. Without a `Steepfile`, the folders are `lib` and `sig`. A method marked `%a{rbs:test:skip}` in its signature is left alone.
 
 With rbs 4.3, the unreleased version of sigtap accepts a `nil` return when the method or the matching overload has the `%a{implicitly-returns-nil}` annotation.
 For example, a method declared to return `String` can return `nil` with this annotation. Without it, sigtap reports the mismatch.
@@ -139,7 +140,7 @@ Run `sigtap run -- ruby -r./helper test.rb` directly or move the `require` into 
 `--methods` names each of them, and each method that was watched:
 
 ```
-watched: Edges::Tag#shout
+watched (2 calls): Edges::Tag#shout
 not watched: Edges::Box#content: runs in C
 not watched: Edges::Ghost: was not loaded
 ```
