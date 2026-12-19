@@ -60,6 +60,7 @@ A TERM sent to `sigtap run` goes on to the command. sigtap waits for the command
 - `sigtap run [options] -- COMMAND...` runs COMMAND with watching on and prints the report.
   - `--sample POLICY`: `shapes:N` checks a call only when its shape is new for the method, and takes the trace off a method after N calls in a row that repeat a shape: a break that comes later is not seen. The default is `shapes:10000`. `shapes` never takes a trace off, and a run that calls one method millions of times pays for each call (see [What it costs](#what-it-costs)). `all` checks every call.
   - `--skip NAMES`: classes and methods to leave alone, separated by commas: `Shop::Cart,Shop::Cart#add,Shop::Pricing.discount`.
+  - `--only NAMES`: watch only these classes and methods, separated by commas, and leave the rest of the signatures alone. A run that checks a change can watch just the methods whose signatures it changed.
   - `--narrow`: also list the types a signature allows and no call used. See below.
   - `--untyped`: also list where a signature says `untyped`, with the shapes the calls gave there. See below.
   - `--fail`: If the command succeeds, exit with status 1 when sigtap finds a signature mismatch or reports a monitoring error (`trouble` in JSON). If the command fails, keep its exit status.

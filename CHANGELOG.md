@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `run --only NAMES` watches only the named classes and methods. The others count as not watched, with the reason that `--only` does not name them.
 - A watched call costs about a tenth less: sampling finds a method by identity and tells plain values apart by their class, with no name built on each call.
 - `sigtap diff BASE NEW` lists the findings a run added and the ones it lost against another, from `--dir` folders or `--json` output, and exits 1 when one is new.
 - `--methods` gives each watched method the calls the run made of it, and says `never called` for one it made none of. `--json` lists the watched methods with the same counts.

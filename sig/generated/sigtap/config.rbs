@@ -22,6 +22,9 @@ module Sigtap
 
     attr_reader skips: Array[String]
 
+    # nil watches every method the signatures declare.
+    attr_reader only: Array[String]?
+
     attr_reader sample: String
 
     attr_reader dir: String
@@ -33,8 +36,20 @@ module Sigtap
     # : (?_Env env) -> Config
     def self.from_env: (?_Env env) -> Config
 
-    # : (root: String, scope: Steepfile::Scope, skips: Array[String], sample: String, dir: String, narrow: bool, untyped: bool) -> void
-    def initialize: (root: String, scope: Steepfile::Scope, skips: Array[String], sample: String, dir: String, narrow: bool, untyped: bool) -> void
+    # : (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool) -> void
+    def initialize: (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool) -> void
+
+    # : (String? text) -> Array[String]?
+    def self.names: (String? text) -> Array[String]?
+
+    # Whether `only` names the class or one of its methods. A class nested in
+    # it is a class of its own, and is asked only by its own name.
+    # : (String name) -> bool
+    def asked_class?: (String name) -> bool
+
+    # Whether `only` names the method, or its whole class.
+    # : (String class_name, String label) -> bool
+    def asked?: (String class_name, String label) -> bool
 
     # : () -> Array[String]
     def signature_dirs: () -> Array[String]

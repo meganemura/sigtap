@@ -47,6 +47,7 @@ module Sigtap
       "c" => ["runs in C", "method runs in C", "methods run in C", " (attr_reader and its like, members of a Data or a Struct)"],
       "unnamed" => ["has a parameter with no name", "method has a parameter with no name", "methods have a parameter with no name", ""],
       "skipped" => ["is marked to skip", "method is marked to skip", "methods are marked to skip", ""],
+      "unasked" => ["is not named by --only", "method is not named by --only", "methods are not named by --only", ""],
       "unloaded" => ["was not loaded", "class with signatures was not loaded", "classes with signatures were not loaded", ""],
       "elsewhere" => ["has no class body in the checked code", "class has no class body in the checked code",
                       "classes have no class body in the checked code", " (a class of a library or of Ruby that the signatures describe)"]
