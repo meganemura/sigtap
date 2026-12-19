@@ -4,6 +4,7 @@ require "minitest/autorun"
 require "open3"
 require "json"
 require "tmpdir"
+require "fileutils"
 require "sigtap"
 require "sigtap/plan"
 
@@ -11,6 +12,8 @@ require "sigtap/plan"
 class RunTest < Minitest::Test
   EXE = File.expand_path("../exe/sigtap", __dir__)
   LIB = File.expand_path("../lib", __dir__)
+
+  FIXTURES = File.expand_path("fixtures", __dir__)
 
   def sigtap(fixture, *args, env: {})
     out, err, status = Open3.capture3(env, RbConfig.ruby, "-I#{LIB}", EXE, *args, chdir: File.expand_path("fixtures/#{fixture}", __dir__))
@@ -282,18 +285,18 @@ class RunTest < Minitest::Test
 
     assert_equal <<~TEXT, out
       visited
-      watched, then let go: Shop::Cart#add
-      watched: Shop::Cart#empty?
-      watched: Shop::Cart#initialize
-      watched: Shop::Cart#names
-      watched: Shop::Cart#total
-      watched, then let go: Shop::Pricing.discount
-      watched: Shop::Pricing.label
+      watched, then let go (3 calls): Shop::Cart#add
+      watched (1 call): Shop::Cart#empty?
+      watched (1 call): Shop::Cart#initialize
+      watched (1 call): Shop::Cart#names
+      watched (1 call): Shop::Cart#total
+      watched, then let go (3 calls): Shop::Pricing.discount
+      watched (1 call): Shop::Pricing.label
     TEXT
 
     out, = sigtap("edges", "run", "--methods", "--", RbConfig.ruby, "lib/edges.rb")
 
-    assert_includes out, "watched: Edges::Tag#shout\n"
+    assert_includes out, "watched (2 calls): Edges::Tag#shout\n"
     assert_includes out, <<~TEXT
       not watched: Edges#first_of: has a parameter with no name
       not watched: Edges.first_of: has a parameter with no name
@@ -329,7 +332,7 @@ class RunTest < Minitest::Test
 
   def test_only_the_named_methods_and_classes_are_watched
     out, = sigtap("shop", "run", "--only", "Shop::Pricing.discount,Shop::Cart", "--methods", "--", RbConfig.ruby, "visit.rb")
-    watched = out.lines.grep(/\Awatched: /).map { _1.split[1] }
+    watched = out.lines.grep(/\Awatched /).map { _1.split.last }
 
     assert_includes watched, "Shop::Pricing.discount"
     assert(watched.any? { _1.start_with?("Shop::Cart#") })
@@ -706,5 +709,32 @@ class RunTest < Minitest::Test
     assert_equal "", out
     assert_includes err, "`all`, `shapes`, or `shapes:N`"
     assert_equal 2, status
+  end
+  def test_a_steepfile_may_check_one_file
+    Dir.mktmpdir do |root|
+      FileUtils.cp_r(Dir[File.join(FIXTURES, "shop", "*")], root)
+      File.write(File.join(root, "Steepfile"), "target :lib do\n  signature \"sig\"\n  check \"lib/shop/cart.rb\"\nend\n")
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I#{LIB}", EXE, "run", "--methods", "--", RbConfig.ruby, "visit.rb", chdir: root)
+
+      assert_equal 0, status.exitstatus, err
+      assert_includes out, "(1 call): Shop::Cart#total\n"
+      refute_match(/^watched.*Shop::Pricing/, out)
+    end
+  end
+
+  def test_diff_says_which_findings_are_new_and_which_are_gone
+    Dir.mktmpdir do |dir|
+      row = ->(method, expected) { JSON.generate("finding" => { "method" => method, "kind" => "return", "name" => nil, "expected" => expected, "given" => ["Integer"] }) }
+      File.write(File.join(dir, "base.jsonl"), [row.("A#x", "String"), row.("A#y", "String")].join("\n") + "\n")
+      File.write(File.join(dir, "new.jsonl"), [row.("A#y", "String"), row.("A#z", "Symbol")].join("\n") + "\n")
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I#{LIB}", EXE, "diff", "base.jsonl", "new.jsonl", chdir: dir)
+
+      assert_equal <<~TEXT, out, err
+        new: A#z: return expected Symbol, given Integer
+        gone: A#x: return expected String, given Integer
+        1 new, 1 gone
+      TEXT
+      assert_equal 1, status.exitstatus
+    end
   end
 end

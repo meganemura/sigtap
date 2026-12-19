@@ -19,6 +19,7 @@ module Sigtap
     # @rbs @watched: Hash[String, bool]
     # @rbs @unwatched: Hash[String, String]
     # @rbs @released: Hash[String, bool]
+    # @rbs @called: Hash[String, Integer]
 
     #: (String dir) -> void
     def initialize(dir)
@@ -81,6 +82,16 @@ module Sigtap
       own { @counts[what] += 1 }
     end
 
+    # A call of a watched method, counted for the run and for the method, so
+    # a report can say which watched methods a run never reached.
+    #: (String label) -> void
+    def called(label)
+      own do
+        @counts[:calls] += 1
+        @called[label] += 1
+      end
+    end
+
     # A method that is watched, by the name a finding gives it.
     #: (String label) -> void
     def watched(label)
@@ -108,7 +119,7 @@ module Sigtap
                            "count" => row[:count], "left" => row[:left], "at" => row[:at], "from" => row[:from], "entered" => row[:entered] } }
         end +
           @troubles.keys.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
-          more + [{ "watched" => @watched.keys }, { "unwatched" => @unwatched }, { "released" => @released.keys },
+          more + [{ "watched" => @watched.keys }, { "unwatched" => @unwatched }, { "released" => @released.keys }, { "called" => @called },
                   { "counts" => @counts.transform_keys(&:to_s) }]
       end
       FileUtils.mkdir_p(@dir)
@@ -139,6 +150,7 @@ module Sigtap
       @watched = {} #: Hash[String, bool]
       @unwatched = {} #: Hash[String, String]
       @released = {} #: Hash[String, bool]
+      @called = Hash.new(0) #: Hash[String, Integer]
     end
 
     # A forked child starts with its parent's rows, which the parent writes

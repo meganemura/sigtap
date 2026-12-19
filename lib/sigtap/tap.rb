@@ -498,7 +498,7 @@ module Sigtap
     def returned(key, subject, values, result, early)
       Thread.handle_interrupt(NOT_NOW) do
         Thread.current[BUSY] = true
-        @ledger.count(:calls)
+        @ledger.called(subject.label)
         shape = [values.map { Shape.sampled(_1) }, early ? LEFT : Shape.sampled(result)]
         verdict = @lock.synchronize { @sampling.see(key, shape) }
         @ledger.count(:shapes) if verdict.fresh

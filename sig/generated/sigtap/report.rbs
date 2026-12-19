@@ -100,13 +100,15 @@ module Sigtap
 
     attr_reader counts: Hash[String, Integer]
 
+    attr_reader called: Hash[String, Integer]
+
     attr_reader processes: Integer
 
     # : (Array[String] dirs) -> Report
     def self.read: (Array[String] dirs) -> Report
 
-    # : (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize: (rows: Array[Row], refused: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
+    # : (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer]) -> void
+    def initialize: (rows: Array[Row], refused: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer]) -> void
 
     # : () -> bool
     def clean?: () -> bool
@@ -123,6 +125,11 @@ module Sigtap
     def to_json_lines: () -> String
 
     private
+
+    # A count of calls a watched method made, or that it made none: a type the
+    # run vouches for only where a call reached it.
+    # : (String label) -> String
+    def calls_seen: (String label) -> String
 
     # The same keys whatever the run did, so a reader need not ask whether one is there.
     # : () -> Hash[String, Integer]

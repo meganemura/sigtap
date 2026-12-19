@@ -54,8 +54,11 @@ module Sigtap
       #: (quiet: Integer) -> void
       def initialize(quiet:)
         @quiet = quiet
-        @seen = {} #: Hash[untyped, Hash[untyped, bool]]
-        @run = Hash.new(0) #: Hash[untyped, Integer]
+        # A method is one key object for the whole run, so it is found by
+        # identity, without hashing the array it is on every call.
+        seen = {} #: Hash[untyped, Hash[untyped, bool]]
+        @seen = seen.compare_by_identity
+        @run = Hash.new(0).compare_by_identity #: Hash[untyped, Integer]
       end
 
       #: (untyped key, untyped shape) -> Verdict

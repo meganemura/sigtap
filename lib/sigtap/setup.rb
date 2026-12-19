@@ -13,7 +13,12 @@ module Sigtap
   module Setup
     ROOT = File.join(File.expand_path(ENV["SIGTAP_ROOT"] || Dir.pwd), "") #: String
 
-    CHECKED = ENV.fetch("SIGTAP_CHECKED", "").split(File::PATH_SEPARATOR).map { File.join(File.expand_path(_1, ROOT), "") } #: Array[String]
+    # A folder matches what is under it, and a file, which a Steepfile may
+    # name too, matches itself alone.
+    CHECKED = ENV.fetch("SIGTAP_CHECKED", "").split(File::PATH_SEPARATOR).map do
+      full = File.expand_path(_1, ROOT)
+      File.file?(full) ? full : File.join(full, "")
+    end #: Array[String]
 
     # @rbs self.@missed: bool
     # @rbs self.@waiting: TracePoint
@@ -85,7 +90,7 @@ module Sigtap
           # without starting a new tap or changing the order of exit handlers.
           TracePoint.new(:end, :call) do |tp|
             path = File.absolute_path(tp.path, ROOT)
-            next unless project_code?(path) && CHECKED.any? { |folder| path.start_with?(folder) }
+            next unless project_code?(path) && CHECKED.any? { |entry| entry.end_with?("/") ? path.start_with?(entry) : path == entry }
 
             tp.disable
             missed("#{path.delete_prefix(ROOT)} ran after sigtap finished. Calls at exit may be missing.")
@@ -118,7 +123,7 @@ module Sigtap
         features = features.take(first) + features.drop(last + 1) if first && last && first < last
       end
       features.find do |path|
-        path.end_with?(".rb") && project_code?(path) && CHECKED.any? { |folder| path.start_with?(folder) }
+        path.end_with?(".rb") && project_code?(path) && CHECKED.any? { |entry| entry.end_with?("/") ? path.start_with?(entry) : path == entry }
       end
     end
 
