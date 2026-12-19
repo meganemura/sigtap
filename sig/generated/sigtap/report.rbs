@@ -89,6 +89,13 @@ module Sigtap
     # Each hypothesis a run refuted: its name, the method, and what answers in its place.
     attr_reader refuted: Array[[ String, String, String ]]
 
+    # Each write `--ivars` saw library code make that refutes a hypothesis:
+    # its name, the class and variable, the library frame, and how many times.
+    attr_reader written: Array[[ String, String, String, Integer ]]
+
+    # Each write the hypothesis names as its own exception: the reason, then as above.
+    attr_reader modeled: Array[[ String, String, String, Integer ]]
+
     attr_reader troubles: Array[[ String, String ]]
 
     attr_reader narrows: Array[Narrow]
@@ -107,11 +114,15 @@ module Sigtap
 
     attr_reader processes: Integer
 
+    # Each write with how many times the processes saw it, in order.
+    # : (Hash[[String, String, String], Integer] seen) -> Array[[String, String, String, Integer]]
+    def self.counted: (Hash[[ String, String, String ], Integer] seen) -> Array[[ String, String, String, Integer ]]
+
     # : (Array[String] dirs) -> Report
     def self.read: (Array[String] dirs) -> Report
 
-    # : (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[String, String, String]]) -> void
-    def initialize: (rows: Array[Row], refused: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[ String, String, String ]]) -> void
+    # : (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[String, String, String]], ?written: Array[[String, String, String, Integer]], ?modeled: Array[[String, String, String, Integer]]) -> void
+    def initialize: (rows: Array[Row], refused: Array[Row], troubles: Array[[ String, String ]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[ String, String, String ]], ?written: Array[[ String, String, String, Integer ]], ?modeled: Array[[ String, String, String, Integer ]]) -> void
 
     # : () -> bool
     def clean?: () -> bool
@@ -128,6 +139,9 @@ module Sigtap
     def to_json_lines: () -> String
 
     private
+
+    # : (Integer count) -> String
+    def times: (Integer count) -> String
 
     # A count of calls a watched method made, or that it made none: a type the
     # run vouches for only where a call reached it.

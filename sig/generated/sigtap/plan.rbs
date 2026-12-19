@@ -94,6 +94,10 @@ module Sigtap
     # : (String name) -> bool
     def class?: (String name) -> bool
 
+    # The instance variables the class's own signatures type, by name.
+    # : (String name) -> Array[Symbol]
+    def ivars: (String name) -> Array[Symbol]
+
     # Why the class's signatures did not build, when they did not.
     # : (String name) -> String?
     def trouble_of: (String name) -> String?

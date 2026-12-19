@@ -49,6 +49,12 @@ module Sigtap
     # : (String name, RBS::TypeName type_name, untyped entry) -> Hash[String, untyped]
     def table: (String name, RBS::TypeName type_name, untyped entry) -> Hash[String, untyped]
 
+    # The instance variables the class's own signatures give a type that is
+    # not untyped. `--ivars` watches library code for writes of these: a type
+    # of one holds only while nothing outside the project writes it.
+    # : (RBS::Definition definition, RBS::TypeName type_name) -> Array[String]
+    def ivars: (RBS::Definition definition, RBS::TypeName type_name) -> Array[String]
+
     # The methods the class implements itself, which are the ones a process can watch.
     # : (String name, String kind, RBS::Definition definition, RBS::TypeName type_name) -> Hash[String, untyped]
     def methods: (String name, String kind, RBS::Definition definition, RBS::TypeName type_name) -> Hash[String, untyped]

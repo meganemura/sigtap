@@ -57,6 +57,11 @@ module Sigtap
     attr_reader :refused #: Array[Row]
     # Each hypothesis a run refuted: its name, the method, and what answers in its place.
     attr_reader :refuted #: Array[[String, String, String]]
+    # Each write `--ivars` saw library code make that refutes a hypothesis:
+    # its name, the class and variable, the library frame, and how many times.
+    attr_reader :written #: Array[[String, String, String, Integer]]
+    # Each write the hypothesis names as its own exception: the reason, then as above.
+    attr_reader :modeled #: Array[[String, String, String, Integer]]
     attr_reader :troubles #: Array[[String, String]]
     attr_reader :narrows #: Array[Narrow]
     attr_reader :untyped #: Array[UntypedPlace]
@@ -66,6 +71,16 @@ module Sigtap
     attr_reader :counts #: Hash[String, Integer]
     attr_reader :called #: Hash[String, Integer]
     attr_reader :processes #: Integer
+
+    # Each write with how many times the processes saw it, in order.
+    #: (Hash[[String, String, String], Integer] seen) -> Array[[String, String, String, Integer]]
+    def self.counted(seen)
+      rows = seen.map do |(name, subject, by), count|
+        row = [name, subject, by, count] #: [String, String, String, Integer]
+        row
+      end
+      rows.sort
+    end
 
     #: (Array[String] dirs) -> Report
     def self.read(dirs)
@@ -83,6 +98,8 @@ module Sigtap
       elsewhere = [] #: Array[String]
       blind = Hash.new(0) #: Hash[String, Integer]
       refuted = {} #: Hash[[String, String, String], bool]
+      written = Hash.new(0) #: Hash[[String, String, String], Integer]
+      modeled = Hash.new(0) #: Hash[[String, String, String], Integer]
       files = dirs.flat_map { |dir| Dir.glob("*.jsonl", base: dir).map { File.join(dir, _1) } }
       files.each do |file|
         File.foreach(file) do |line|
@@ -121,6 +138,10 @@ module Sigtap
             c.each { |name, n| counts[name] += n }
           elsif (x = entry["refuted"])
             refuted[[x["hypothesis"], x["method"], x["answers"]]] = true
+          elsif (w = entry["written"])
+            written[[w["hypothesis"], w["subject"], w["by"]]] += w["count"]
+          elsif (m = entry["modeled"])
+            modeled[[m["reason"], m["subject"], m["by"]]] += m["count"]
           elsif (b = entry["blind"])
             blind[b] += 1
           end
@@ -155,13 +176,17 @@ module Sigtap
         counts: counts,
         called: called,
         processes: files.size - blind.values.sum,
-        refuted: refuted.keys.sort
+        refuted: refuted.keys.sort,
+        written: counted(written),
+        modeled: counted(modeled)
       )
     end
 
-    #: (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[String, String, String]]) -> void
-    def initialize(rows:, refused:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:, called: {}, refuted: [])
+    #: (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer], ?refuted: Array[[String, String, String]], ?written: Array[[String, String, String, Integer]], ?modeled: Array[[String, String, String, Integer]]) -> void
+    def initialize(rows:, refused:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:, called: {}, refuted: [], written: [], modeled: [])
       @refuted = refuted
+      @written = written
+      @modeled = modeled
       @rows = rows
       @refused = refused
       @troubles = troubles
@@ -176,13 +201,15 @@ module Sigtap
     end
 
     #: () -> bool
-    def clean? = rows.empty? && troubles.empty? && refuted.empty?
+    def clean? = rows.empty? && troubles.empty? && refuted.empty? && written.empty?
 
     #: () -> String
     def to_text
       lines = rows.flat_map { finding_lines(_1) }
       lines += refused.flat_map { finding_lines(_1, "refused: ") }
       lines += refuted.map { |hypothesis, method, answers| "refuted: #{hypothesis}: #{method} is answered by #{answers}, not the def its signature was read from" }
+      lines += written.map { |hypothesis, subject, by, count| "refuted: #{hypothesis}: #{subject} written by #{by} (#{times(count)})" }
+      lines += modeled.map { |reason, subject, by, count| "modeled: #{reason}: #{subject} written by #{by} (#{times(count)})" }
       lines += troubles.map { |subject, message| "not watched: #{subject}: #{message}" }
       lines += narrows.map { narrow_line(_1) }
       lines += untyped.map { untyped_line(_1) }
@@ -210,6 +237,8 @@ module Sigtap
       entries = rows.map { { "finding" => _1.to_h.transform_keys(&:to_s) } } +
         refused.map { { "refused" => _1.to_h.transform_keys(&:to_s) } } +
         refuted.map { |hypothesis, method, answers| { "refuted" => { "hypothesis" => hypothesis, "method" => method, "answers" => answers } } } +
+        written.map { |hypothesis, subject, by, count| { "written" => { "hypothesis" => hypothesis, "subject" => subject, "by" => by, "count" => count } } } +
+        modeled.map { |reason, subject, by, count| { "modeled" => { "reason" => reason, "subject" => subject, "by" => by, "count" => count } } } +
         troubles.map { |subject, message| { "trouble" => { "subject" => subject, "message" => message } } } +
         narrows.map { { "narrow" => _1.to_h.transform_keys(&:to_s) } } +
         untyped.map { { "untyped" => _1.to_h.transform_keys(&:to_s) } } +
@@ -220,6 +249,9 @@ module Sigtap
     end
 
     private
+
+    #: (Integer count) -> String
+    def times(count) = count == 1 ? "once" : "#{count} times"
 
     # A count of calls a watched method made, or that it made none: a type the
     # run vouches for only where a call reached it.

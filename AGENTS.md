@@ -16,6 +16,7 @@ It sets a TracePoint on each method that has a signature, checks what the trace 
 - `lib/sigtap/sampling.rb` decides which calls are checked. `shape.rb` turns a value into the classes a report speaks of, and into what a sample tells calls apart by.
 - `lib/sigtap/narrowing.rb` keeps, for `--narrow`, which types of an optional or a union no call has used yet.
 - `lib/sigtap/untyped.rb` keeps, for `--untyped`, the shapes the calls gave where a signature says `untyped`.
+- `lib/sigtap/frames.rb` watches, for `--ivars`, the library frames whose self is an object of a project class, and names each one that wrote an instance variable the signatures type.
 - `lib/sigtap/ledger.rb` is what one process saw, written as one file when the process ends. `report.rb` is the union of the files of a run.
 - `lib/sigtap/config.rb` and `steepfile.rb` say what is watched. `cli.rb` is the `sigtap` command.
 - `test/run_test.rb` runs the real command on the small projects under `test/fixtures/`. `test/parts_test.rb` covers the pure parts.

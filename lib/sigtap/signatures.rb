@@ -102,7 +102,9 @@ module Sigtap
       table = { "params" => entry.type_params.map { _1.name.to_s } } #: Hash[String, untyped]
       begin
         KINDS.each do |kind, build|
-          table[kind] = methods(name, kind, @builder.public_send(build, type_name), type_name)
+          definition = @builder.public_send(build, type_name)
+          table[kind] = methods(name, kind, definition, type_name)
+          table["ivars"] = ivars(definition, type_name) if kind == "instance"
         end
       rescue SignalException, SystemExit, NoMemoryError
         raise
@@ -110,6 +112,16 @@ module Sigtap
         table["trouble"] = Ledger.describe(e)
       end
       table
+    end
+
+    # The instance variables the class's own signatures give a type that is
+    # not untyped. `--ivars` watches library code for writes of these: a type
+    # of one holds only while nothing outside the project writes it.
+    #: (RBS::Definition definition, RBS::TypeName type_name) -> Array[String]
+    def ivars(definition, type_name)
+      definition.instance_variables.filter_map do |name, variable|
+        name.to_s if variable.declared_in == type_name && !variable.type.is_a?(RBS::Types::Bases::Any)
+      end
     end
 
     # The methods the class implements itself, which are the ones a process can watch.

@@ -5,6 +5,7 @@ require "logger"
 require "rbs"
 require "rbs/test"
 require_relative "plan"
+require_relative "frames"
 
 module Sigtap
   # Watches the methods of the project with one TracePoint per method and
@@ -220,6 +221,7 @@ module Sigtap
     # @rbs @untyped: Untyped?
     # @rbs @reached: Hash[String, bool]
     # @rbs @plan: Plan
+    # @rbs @frames: Frames?
 
     #: (Config config, Ledger ledger) -> void
     def initialize(config, ledger)
@@ -235,6 +237,7 @@ module Sigtap
       @reached = {} #: Hash[String, bool]
       RBS.logger_level = Logger::FATAL
       @plan = Plan.read(config.dir)
+      @frames = config.ivars ? Frames.new(config) : nil #: Frames?
       trouble = @plan.trouble
       @ledger.troubled("signatures", trouble) if trouble
     end
@@ -248,7 +251,7 @@ module Sigtap
       declared = @plan.declared
       elsewhere = declared.reject { @reached.key?(_1) }.select { exists?(_1) }
       [{ "classes" => { "declared" => declared, "reached" => @reached.keys, "elsewhere" => elsewhere } }] +
-        (@narrowing&.rows || []) + (@untyped&.rows || []) + refuted
+        (@narrowing&.rows || []) + (@untyped&.rows || []) + refuted + (@frames&.rows || [])
     end
 
     # The annotation of a signature derived under a hypothesis, before its
@@ -302,6 +305,7 @@ module Sigtap
         @reached[name] = true
         watch(klass, "#{name}#", @plan.signatures(name, "instance"))
         watch(klass.singleton_class, "#{name}.", @plan.signatures(name, "singleton"))
+        @frames&.class_ended(klass, @plan.ivars(name))
         # A class whose signatures did not build keeps what built before
         # that, and the classes inside it wait for their own bodies.
         trouble = @plan.trouble_of(name)

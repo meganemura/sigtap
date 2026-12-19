@@ -63,6 +63,7 @@ A TERM sent to `sigtap run` goes on to the command. sigtap waits for the command
   - `--only NAMES`: watch only these classes and methods, separated by commas, and leave the rest of the signatures alone. A run that checks a change can watch just the methods whose signatures it changed.
   - `--narrow`: also list the types a signature allows and no call used. See below.
   - `--untyped`: also list where a signature says `untyped`, with the shapes the calls gave there. See below.
+  - `--ivars`: also watch for library code that writes an instance variable the signatures type. See below.
   - `--fail`: If the command succeeds, exit with status 1 when sigtap finds a signature mismatch or reports a monitoring error (`trouble` in JSON). If the command fails, keep its exit status.
   - `--json`: print the report as JSON lines.
   - `--methods`: print every method by name in place of the report: the ones that were watched, each with the calls the run made of it (`never called` for none), and the ones that were not, each with its reason. A type the run vouches for is the type of a method it called.
@@ -102,6 +103,16 @@ untyped: Depot.store: return, calls returned Integer, String (3 calls) at lib/de
 A line is evidence for writing a real type, and the reader decides which one: the calls of this run may not show every shape the code takes. It is not a finding: `--fail` and the last line do not count it. The JSON row is `{"untyped": {"method", "where", "given", "calls", "at"}}`.
 
 sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is `untyped` itself. `untyped` inside another type (`Array[untyped]`, `untyped?`) is not listed. A line names at most 6 shapes, and ends with `...` when the calls gave more. A call that ended in a raise returned nothing, so it is not counted for the return value. `--untyped` does not change sampling: a method that sampling lets go keeps the shapes it had, and its line says `before it was let go`.
+
+## Instance variables that library code writes
+
+A type of an instance variable that is derived from the project's own writes holds only while no code outside the project writes that variable. `--ivars` watches for such writes on the instance variables the project's signatures give a type that is not `untyped`, on objects of the project's classes.
+
+A library frame whose self is such an object, including a C call on it such as `instance_variable_set`, keeps the variables' values when it starts, and what changed by its end is its write. A project frame inside it, such as a block the library yields to or the project's own writer that the library calls, is the project's own write and is not counted. A write is charged to the library method that made it, also when it went through Ruby's reflective methods.
+
+Each write is a line `refuted: H_lib_ivar_frame: Class @name written by file:line (Owner#method) (n times)`, and `--fail` counts it. A write by a method that Rails generates for a model (an attribute, association, or relation method) is named `H_rails_generated` instead, since it stands on a contract of Rails and not on every library. Two writes are the hypothesis's own exceptions and get a `modeled:` line that `--fail` does not count: Action View giving a view its controller's variables, and the reset of a controller's variables between the requests of a controller test. The JSON rows are `{"written": {"hypothesis", "subject", "by", "count"}}` and `{"modeled": {"reason", "subject", "by", "count"}}`.
+
+`--ivars` traces every call and return while a watched object is about, so a run takes several times as long. Use it for a check of the hypothesis, not on every run.
 
 ## What is watched
 

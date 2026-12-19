@@ -1,0 +1,130 @@
+# Generated from lib/sigtap/frames.rb with RBS::Inline
+
+module Sigtap
+  # Watches, for `--ivars`, whether code outside the project writes an
+  # instance variable that the project's signatures type, on an object of a
+  # class the project defines. A type of such a variable is derived from the
+  # project's own writes, under the hypothesis that nothing else writes it:
+  # each write seen here refutes that hypothesis, or is one of the writes the
+  # hypothesis names as its own exceptions.
+  #
+  # Ruby tells a trace of no write of a variable, so the variables are
+  # compared: each library frame whose self is such an object, a C call on it
+  # (`instance_variable_set` among them) included, keeps the values at its
+  # start, and what changed by its end is what it wrote. A project frame
+  # inside it, a block the library yields to or the project's own writer it
+  # calls, charges the library with what changed before it and starts the
+  # count again where it returns: what the project writes is its own.
+  class Frames
+    # Library code: Rails's generated methods of a model stand on their own
+    # hypothesis, a contract of Rails rather than a property of every gem.
+    LIBRARY: String
+
+    GENERATED: String
+
+    # Generated methods live in modules Rails names after their kind.
+    GENERATED_OWNER: Regexp
+
+    # Writes that the hypothesis names as its own exceptions, by the method
+    # that makes them, with the reason a report gives.
+    MODELED: Hash[[ String, Symbol ], String]
+
+    # The owners of Ruby's own reflective methods: a write through one is
+    # the write of the method that called it.
+    REFLECTIVE: Array[String]
+
+    # The value of a variable that is not set, apart from any value.
+    UNSET: Object
+
+    NAME_OF: UnboundMethod
+
+    CLASS_OF: UnboundMethod
+
+    GET: UnboundMethod
+
+    SET: UnboundMethod
+
+    METHOD: UnboundMethod
+
+    # The project frames between library frames are marked on the stack.
+    MARK: Symbol
+
+    # One library frame: its object, the variables, their values, where it
+    # runs, and the method and its owner.
+    class Frame < Struct[untyped]
+      attr_accessor object(): untyped
+
+      attr_accessor names(): untyped
+
+      attr_accessor values(): untyped
+
+      attr_accessor where(): untyped
+
+      attr_accessor owner(): untyped
+
+      attr_accessor method_id(): untyped
+
+      def self.new: (?untyped object, ?untyped names, ?untyped values, ?untyped where, ?untyped owner, ?untyped method_id) -> instance
+                  | (?object: untyped, ?names: untyped, ?values: untyped, ?where: untyped, ?owner: untyped, ?method_id: untyped) -> instance
+    end
+
+    @busy: bool
+
+    @trace: TracePoint
+
+    @library: Hash[String, bool]
+
+    @writes: Hash[[ String, String, String, String ], Integer]
+
+    @stacks: Hash[Thread, Array[Frame | Symbol]]
+
+    @watched: Hash[Module, Array[Symbol]?]
+
+    @classes: Hash[Module, Array[Symbol]]
+
+    @config: Config
+
+    # : (Config config) -> void
+    def initialize: (Config config) -> void
+
+    # A class of the project whose signatures type some of its variables.
+    # : (Module klass, Array[Symbol] names) -> void
+    def class_ended: (Module klass, Array[Symbol] names) -> void
+
+    # Each write, or modeled exception, once with how many times it was seen.
+    # : () -> Array[Hash[String, untyped]]
+    def rows: () -> Array[Hash[String, untyped]]
+
+    private
+
+    # A trace never raises into the watched code, and never runs inside
+    # itself: what it calls on a watched object would be a frame of its own.
+    # : (TracePoint tp) -> void
+    def seen: (TracePoint tp) -> void
+
+    # : (TracePoint tp) -> void
+    def step: (TracePoint tp) -> void
+
+    # The library frames opened since the innermost project frame.
+    # : (Array[Frame | Symbol] stack) -> Array[Frame]
+    def since_project: (Array[Frame | Symbol] stack) -> Array[Frame]
+
+    # What a frame changed is the write of the library method it runs in:
+    # a reflective C method such as instance_variable_set is charged to the
+    # library method around it that called it, on the same object. A write
+    # inside a modeled method is modeled.
+    # : (Frame frame, Array[Frame] outer) -> void
+    def charge: (Frame frame, Array[Frame] outer) -> void
+
+    # : (untyped object, Array[Symbol] names) -> Array[untyped]
+    def values: (untyped object, Array[Symbol] names) -> Array[untyped]
+
+    # The typed variables of a class: those of each project class it descends from.
+    # : (Module klass) -> Array[Symbol]?
+    def names_of: (Module klass) -> Array[Symbol]?
+
+    # Code outside the project, or a gem the project's bundle keeps inside it.
+    # : (String path) -> bool
+    def library?: (String path) -> bool
+  end
+end

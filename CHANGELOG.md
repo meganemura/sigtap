@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `run --ivars` watches for library code that writes an instance variable the project's signatures type, on an object of a project class. Each write is a `refuted: H_lib_ivar_frame:` line, or `refuted: H_rails_generated:` for a method Rails generates for a model, naming the library method that wrote it, and `--fail` counts it. Action View giving a view its controller's variables, and a controller test resetting a controller's variables between requests, are `modeled:` lines instead.
 - A method whose signature carries `%a{hypothesis: H_static}`, as a type derived from a static reading of the source does, is checked against that reading: where, at the end of a process, another body answers the method (a later `define_method`, a module prepended ahead of it, a removal), the report has a `refuted: H_static:` line naming what answers instead, and `--fail` counts it. Any other `%a{hypothesis: NAME}`, such as `H_closed`, is checked the same way and named in its own line.
 - `run --only NAMES` watches only the named classes and methods. The others count as not watched, with the reason that `--only` does not name them.
 - A watched call costs about a tenth less: sampling finds a method by identity and tells plain values apart by their class, with no name built on each call.

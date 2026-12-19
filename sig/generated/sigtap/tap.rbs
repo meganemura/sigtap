@@ -194,6 +194,8 @@ module Sigtap
 
     @plan: Plan
 
+    @frames: Frames?
+
     # : (Config config, Ledger ledger) -> void
     def initialize: (Config config, Ledger ledger) -> void
 

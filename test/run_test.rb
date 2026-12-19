@@ -42,6 +42,67 @@ class RunTest < Minitest::Test
     end
   end
 
+# A type of an instance variable holds while nothing outside the project
+# writes it. `--ivars` names each library frame that did, under the
+# hypothesis it refutes, and leaves out what the project wrote itself,
+# in a block the library ran or in a writer the library called.
+def test_ivars_names_the_library_frames_that_write_a_typed_variable
+  Dir.mktmpdir do |root|
+    Dir.mktmpdir do |gems|
+      %w[lib sig].each { Dir.mkdir(File.join(root, _1)) }
+      File.write(File.join(root, "sig/box.rbs"), <<~RBS)
+        class Box
+          @size: Integer
+          @name: String
+          @count: Integer
+          @free: untyped
+          def size: () -> Integer
+        end
+      RBS
+      File.write(File.join(root, "lib/box.rb"), <<~RUBY)
+        class Box
+          attr_writer :name
+          def initialize = (@size = 1; @name = "a"; @count = 0; @free = nil)
+          def size = @size
+          def grow = @size += 1
+        end
+      RUBY
+      File.write(File.join(gems, "kit.rb"), <<~RUBY)
+        module Kit
+          def self.poke(box) = box.instance_variable_set(:@size, "two")
+          def self.free(box) = box.instance_variable_set(:@free, 2)
+          def self.each(box) = yield(box)
+          def self.rename(box) = box.public_send(:name=, "b")
+        end
+        module ActionController
+          module Testing
+            def clear_instance_variables_between_requests = remove_instance_variable(:@count)
+          end
+        end
+        class Box
+          module GeneratedAttributeMethods
+            def count! = @count = 5
+          end
+          include GeneratedAttributeMethods
+          include ActionController::Testing
+        end
+      RUBY
+      script = "require 'box'; require #{File.join(gems, "kit.rb").inspect}; b = Box.new; Kit.each(b) { _1.grow }; " \
+               "Kit.rename(b); Kit.free(b); b.count!; b.clear_instance_variables_between_requests; Kit.poke(b)"
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I#{LIB}", EXE, "run", "--ivars", "--", RbConfig.ruby, "-Ilib", "-e", script, chdir: root)
+      assert_predicate status, :success?, err
+      lines = out.lines.map(&:chomp).grep(/\A(refuted|modeled):/)
+      assert_equal [
+        "refuted: H_lib_ivar_frame: Box @size written by #{File.join(gems, "kit.rb")}:2 (Kernel#instance_variable_set) (once)",
+        "refuted: H_rails_generated: Box @count written by #{File.join(gems, "kit.rb")}:14 (Box::GeneratedAttributeMethods#count!) (once)",
+        "modeled: reset between requests: Box @count written by #{File.join(gems, "kit.rb")}:9 (ActionController::Testing#clear_instance_variables_between_requests) (once)"
+      ].sort, lines.sort
+      plain, = Open3.capture3(RbConfig.ruby, "-I#{LIB}", EXE, "run", "--", RbConfig.ruby, "-Ilib", "-e", script, chdir: root)
+      assert_empty plain.lines.grep(/\A(refuted|modeled):/)
+    end
+  end
+end
+
   def test_a_signature_manifest_supplies_libraries_without_a_steepfile
     Dir.mktmpdir do |root|
       %w[lib sig].each { Dir.mkdir(File.join(root, _1)) }

@@ -59,6 +59,7 @@ module Sigtap
         o.on("--fail", "exit 1 when the command passed and there is a finding") { options[:fail] = true }
         o.on("--narrow", "also list the types a signature allows and no call used") { options[:narrow] = true }
         o.on("--untyped", "also list where a signature says untyped, with the shapes the calls gave there") { options[:untyped] = true }
+        o.on("--ivars", "also refute where library code writes an instance variable the signatures type") { options[:ivars] = true }
       end
     end
 
@@ -157,6 +158,7 @@ module Sigtap
       env["SIGTAP_ONLY"] = options[:only] if options[:only]
       env["SIGTAP_NARROW"] = "1" if options[:narrow]
       env["SIGTAP_UNTYPED"] = "1" if options[:untyped]
+      env["SIGTAP_IVARS"] = "1" if options[:ivars]
       env
     end
 

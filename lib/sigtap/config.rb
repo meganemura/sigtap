@@ -26,6 +26,7 @@ module Sigtap
     attr_reader :dir #: String
     attr_reader :narrow #: bool
     attr_reader :untyped #: bool
+    attr_reader :ivars #: bool
 
     #: (?_Env env) -> Config
     def self.from_env(env = ENV)
@@ -38,12 +39,13 @@ module Sigtap
         sample: env["SIGTAP_SAMPLE"] || Sampling::DEFAULT,
         dir: File.expand_path(env["SIGTAP_DIR"] || ".sigtap", root),
         narrow: env["SIGTAP_NARROW"] == "1",
-        untyped: env["SIGTAP_UNTYPED"] == "1"
+        untyped: env["SIGTAP_UNTYPED"] == "1",
+        ivars: env["SIGTAP_IVARS"] == "1"
       )
     end
 
-    #: (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool) -> void
-    def initialize(root:, scope:, skips:, only:, sample:, dir:, narrow:, untyped:)
+    #: (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool, ?ivars: bool) -> void
+    def initialize(root:, scope:, skips:, only:, sample:, dir:, narrow:, untyped:, ivars: false)
       @root = root
       @scope = scope
       @skips = skips
@@ -52,6 +54,7 @@ module Sigtap
       @dir = dir
       @narrow = narrow
       @untyped = untyped
+      @ivars = ivars
       # A folder matches what is under it, and a file, which a Steepfile may
       # name too, matches itself alone.
       @checked = scope.checked.map do

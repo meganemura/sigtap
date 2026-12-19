@@ -112,6 +112,10 @@ module Sigtap
     #: (String name) -> bool
     def class?(name) = @classes.key?(name)
 
+    # The instance variables the class's own signatures type, by name.
+    #: (String name) -> Array[Symbol]
+    def ivars(name) = (@classes.dig(name, "ivars") || []).map(&:to_sym)
+
     # Why the class's signatures did not build, when they did not.
     #: (String name) -> String?
     def trouble_of(name) = @classes.dig(name, "trouble")

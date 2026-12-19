@@ -33,11 +33,13 @@ module Sigtap
 
     attr_reader untyped: bool
 
+    attr_reader ivars: bool
+
     # : (?_Env env) -> Config
     def self.from_env: (?_Env env) -> Config
 
-    # : (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool) -> void
-    def initialize: (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool) -> void
+    # : (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool, ?ivars: bool) -> void
+    def initialize: (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool, ?ivars: bool) -> void
 
     # : (String? text) -> Array[String]?
     def self.names: (String? text) -> Array[String]?
