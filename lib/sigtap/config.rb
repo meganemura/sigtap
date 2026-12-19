@@ -48,7 +48,12 @@ module Sigtap
       @dir = dir
       @narrow = narrow
       @untyped = untyped
-      @checked = scope.checked.map { File.join(File.expand_path(_1, root), "") } #: Array[String]
+      # A folder matches what is under it, and a file, which a Steepfile may
+      # name too, matches itself alone.
+      @checked = scope.checked.map do
+        full = File.expand_path(_1, root)
+        File.file?(full) ? full : File.join(full, "")
+      end #: Array[String]
       @home = File.join(root, "")
     end
 
@@ -67,7 +72,7 @@ module Sigtap
     #: (String path) -> bool
     def checked?(path)
       full = File.expand_path(path)
-      @checked.any? { full.start_with?(_1) } && !full.start_with?(OWN)
+      @checked.any? { _1.end_with?("/") ? full.start_with?(_1) : full == _1 } && !full.start_with?(OWN)
     end
 
     # True for the project's files that Steep does not check: its tests, its scripts.

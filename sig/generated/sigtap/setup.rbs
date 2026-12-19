@@ -12,6 +12,8 @@ module Sigtap
   module Setup
     ROOT: String
 
+    # A folder matches what is under it, and a file, which a Steepfile may
+    # name too, matches itself alone.
     CHECKED: Array[String]
 
     self.@missed: bool
