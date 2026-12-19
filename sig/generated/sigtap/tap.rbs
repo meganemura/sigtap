@@ -182,7 +182,7 @@ module Sigtap
 
     @watched: Hash[untyped, TracePoint]
 
-    @static: Hash[untyped, [ String, UnboundMethod ]]
+    @static: Hash[untyped, [ String, UnboundMethod, Array[String] ]]
 
     @defaults: Defaults
 
@@ -204,11 +204,14 @@ module Sigtap
     # : () -> Array[Hash[String, untyped]]
     def rows: () -> Array[Hash[String, untyped]]
 
-    # The annotation of a signature derived under the static hypothesis:
-    # the def a static reading of the source found is what answers.
-    STATIC: String
+    # The annotation of a signature derived under a hypothesis, before its
+    # name. Each such hypothesis (the static one, that the def a static
+    # reading of the source found is what answers; the closed one, that the
+    # calls the source makes of a def that writes code are all its calls)
+    # is refuted where another body answers the method.
+    HYPOTHESIS: String
 
-    # The methods under the static hypothesis whose body, at the end of the
+    # The methods under a hypothesis whose body, at the end of the
     # process, is no longer the one their class body ended with: another
     # definition replaced it, a module prepended to the class answers
     # ahead of it, or it was removed. Each refutes the hypothesis, and with

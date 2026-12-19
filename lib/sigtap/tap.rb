@@ -214,7 +214,7 @@ module Sigtap
     # @rbs @sampling: Sampling::All | Sampling::NewShapes
     # @rbs @lock: Thread::Mutex
     # @rbs @watched: Hash[untyped, TracePoint]
-    # @rbs @static: Hash[untyped, [String, UnboundMethod]]
+    # @rbs @static: Hash[untyped, [String, UnboundMethod, Array[String]]]
     # @rbs @defaults: Defaults
     # @rbs @narrowing: Narrowing?
     # @rbs @untyped: Untyped?
@@ -228,7 +228,7 @@ module Sigtap
       @sampling = Sampling.parse(config.sample)
       @lock = Mutex.new
       @watched = {} #: Hash[untyped, TracePoint]
-      @static = {} #: Hash[untyped, [String, UnboundMethod]]
+      @static = {} #: Hash[untyped, [String, UnboundMethod, Array[String]]]
       @defaults = Defaults.new
       @narrowing = config.narrow ? Narrowing.new : nil #: Narrowing?
       @untyped = config.untyped ? Untyped.new : nil #: Untyped?
@@ -251,11 +251,14 @@ module Sigtap
         (@narrowing&.rows || []) + (@untyped&.rows || []) + refuted
     end
 
-    # The annotation of a signature derived under the static hypothesis:
-    # the def a static reading of the source found is what answers.
-    STATIC = "hypothesis: H_static" #: String
+    # The annotation of a signature derived under a hypothesis, before its
+    # name. Each such hypothesis (the static one, that the def a static
+    # reading of the source found is what answers; the closed one, that the
+    # calls the source makes of a def that writes code are all its calls)
+    # is refuted where another body answers the method.
+    HYPOTHESIS = "hypothesis: " #: String
 
-    # The methods under the static hypothesis whose body, at the end of the
+    # The methods under a hypothesis whose body, at the end of the
     # process, is no longer the one their class body ended with: another
     # definition replaced it, a module prepended to the class answers
     # ahead of it, or it was removed. Each refutes the hypothesis, and with
@@ -263,17 +266,17 @@ module Sigtap
     #: () -> Array[Hash[String, untyped]]
     def refuted
       lookup = Module.instance_method(:instance_method)
-      @static.filter_map do |(owner, name), (label, body)|
+      @static.flat_map do |(owner, name), (label, body, hypotheses)|
         now = begin
           lookup.bind_call(owner, name)
         rescue NameError
           nil
         end
-        next if now == body
+        next [] if now == body
 
         at = now&.source_location
         answers = now.nil? ? "nothing" : at ? "#{@config.place(at[0])}:#{at[1]}" : "a method in C"
-        { "refuted" => { "hypothesis" => "H_static", "method" => label, "answers" => answers } }
+        hypotheses.map { { "refuted" => { "hypothesis" => _1, "method" => label, "answers" => answers } } }
       end
     end
 
@@ -366,9 +369,10 @@ module Sigtap
         key = [owner, body.original_name]
         next if @watched.key?(key) || body.original_name != name
 
-        # A type derived under the static hypothesis holds only while the
-        # def its signature was read from is the one that answers.
-        @static[key] = [label, body] if method.annotations.include?(STATIC)
+        # A type derived under a hypothesis holds only while the def its
+        # signature was read from is the one that answers.
+        hypotheses = method.annotations.filter_map { _1.delete_prefix(HYPOTHESIS) if _1.start_with?(HYPOTHESIS) }
+        @static[key] = [label, body, hypotheses] unless hypotheses.empty?
         # Ruby runs `attr_reader`, `attr_writer`, the members of a Data or a
         # Struct, and their like in C, where a trace cannot be set. An attr
         # method says where it was written, so only its missing code tells.
