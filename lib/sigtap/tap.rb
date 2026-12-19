@@ -331,6 +331,7 @@ module Sigtap
 
         label = "#{prefix}#{name}"
         next @ledger.unwatched(label, "skipped") if method.annotations.include?("rbs:test:skip") || @config.skips.include?(label)
+        next @ledger.unwatched(label, "unasked") unless @config.asked?(prefix.chop, label)
 
         body = owner.instance_method(name)
         # An alias runs the body of the method it names, and one trace sees both.

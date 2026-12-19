@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `run --only NAMES` watches only the named classes and methods. The others count as not watched, with the reason that `--only` does not name them.
+
 - The gem needs Ruby 3.4 or later. Ruby 3.3 is no longer supported.
 - `run --dir` now exits with status 2 before starting the command if the directory contains `plan.json` or JSON Lines files. Earlier versions deleted them. Both `run` and `report` treat directory names literally.
 

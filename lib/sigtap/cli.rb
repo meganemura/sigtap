@@ -49,6 +49,7 @@ module Sigtap
         o.banner = USAGE
         o.on("--sample POLICY", "`shapes:N` (the default is `shapes:10000`), `shapes`, or `all`") { options[:sample] = _1 }
         o.on("--skip NAMES", "classes and methods to leave alone: Shop::Cart,Shop::Cart#add,Shop.build") { options[:skip] = _1 }
+        o.on("--only NAMES", "watch only these classes and methods: Shop::Cart,Shop::Pricing.discount") { options[:only] = _1 }
         o.on("--dir DIR", "keep what each process wrote in DIR") { options[:dir] = _1 }
         o.on("--json", "print JSON lines") { options[:json] = true }
         o.on("--methods", "print every method by name, watched or not, in place of the report") { options[:methods] = true }
@@ -150,6 +151,7 @@ module Sigtap
       }
       env["SIGTAP_SAMPLE"] = options[:sample] if options[:sample]
       env["SIGTAP_SKIP"] = options[:skip] if options[:skip]
+      env["SIGTAP_ONLY"] = options[:only] if options[:only]
       env["SIGTAP_NARROW"] = "1" if options[:narrow]
       env["SIGTAP_UNTYPED"] = "1" if options[:untyped]
       env

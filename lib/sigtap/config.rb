@@ -20,6 +20,8 @@ module Sigtap
     attr_reader :root #: String
     attr_reader :scope #: Steepfile::Scope
     attr_reader :skips #: Array[String]
+    # nil watches every method the signatures declare.
+    attr_reader :only #: Array[String]?
     attr_reader :sample #: String
     attr_reader :dir #: String
     attr_reader :narrow #: bool
@@ -31,7 +33,8 @@ module Sigtap
       new(
         root: root,
         scope: Steepfile.read(root),
-        skips: (env["SIGTAP_SKIP"] || "").split(",").map(&:strip).reject(&:empty?),
+        skips: names(env["SIGTAP_SKIP"]) || [],
+        only: names(env["SIGTAP_ONLY"]),
         sample: env["SIGTAP_SAMPLE"] || Sampling::DEFAULT,
         dir: File.expand_path(env["SIGTAP_DIR"] || ".sigtap", root),
         narrow: env["SIGTAP_NARROW"] == "1",
@@ -39,17 +42,36 @@ module Sigtap
       )
     end
 
-    #: (root: String, scope: Steepfile::Scope, skips: Array[String], sample: String, dir: String, narrow: bool, untyped: bool) -> void
-    def initialize(root:, scope:, skips:, sample:, dir:, narrow:, untyped:)
+    #: (root: String, scope: Steepfile::Scope, skips: Array[String], only: Array[String]?, sample: String, dir: String, narrow: bool, untyped: bool) -> void
+    def initialize(root:, scope:, skips:, only:, sample:, dir:, narrow:, untyped:)
       @root = root
       @scope = scope
       @skips = skips
+      @only = only
       @sample = sample
       @dir = dir
       @narrow = narrow
       @untyped = untyped
       @checked = scope.checked.map { File.join(File.expand_path(_1, root), "") } #: Array[String]
       @home = File.join(root, "")
+    end
+
+    #: (String? text) -> Array[String]?
+    def self.names(text) = text&.split(",")&.map(&:strip)&.reject(&:empty?)
+
+    # Whether `only` names the class or one of its methods. A class nested in
+    # it is a class of its own, and is asked only by its own name.
+    #: (String name) -> bool
+    def asked_class?(name)
+      only = @only or return true
+      only.any? { _1 == name || _1.start_with?("#{name}#", "#{name}.") }
+    end
+
+    # Whether `only` names the method, or its whole class.
+    #: (String class_name, String label) -> bool
+    def asked?(class_name, label)
+      only = @only or return true
+      only.include?(class_name) || only.include?(label)
     end
 
     #: () -> Array[String]
@@ -59,7 +81,7 @@ module Sigtap
     # code the signatures are held to, and never a gem a stub describes.
     #: (String name, String? path) -> bool
     def watch_class?(name, path)
-      return false if path.nil? || skips.include?(name)
+      return false if path.nil? || skips.include?(name) || !asked_class?(name)
 
       checked?(path)
     end

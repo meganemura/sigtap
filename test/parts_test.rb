@@ -528,5 +528,13 @@ class PartsTest < Minitest::Test
     assert custom.narrow
     assert custom.untyped
     refute custom.watch_class?("Shop::Cart", File.join(shop, "lib/shop/cart.rb"))
+    assert_nil custom.only
+
+    only = Sigtap::Config.from_env({ "SIGTAP_ROOT" => shop, "SIGTAP_ONLY" => "Shop::Cart, Shop::Pricing.discount" })
+    assert only.asked_class?("Shop::Pricing")
+    refute only.asked_class?("Shop::Cart::Item")
+    assert only.asked?("Shop::Cart", "Shop::Cart#add")
+    assert only.asked?("Shop::Pricing", "Shop::Pricing.discount")
+    refute only.asked?("Shop::Pricing", "Shop::Pricing.label")
   end
 end

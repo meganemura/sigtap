@@ -327,6 +327,16 @@ class RunTest < Minitest::Test
     assert_includes out, "Shop::Pricing.label"
   end
 
+  def test_only_the_named_methods_and_classes_are_watched
+    out, = sigtap("shop", "run", "--only", "Shop::Pricing.discount,Shop::Cart", "--methods", "--", RbConfig.ruby, "visit.rb")
+    watched = out.lines.grep(/\Awatched: /).map { _1.split[1] }
+
+    assert_includes watched, "Shop::Pricing.discount"
+    assert(watched.any? { _1.start_with?("Shop::Cart#") })
+    refute_includes watched, "Shop::Pricing.label"
+    assert_includes out, "not watched: Shop::Pricing.label: is not named by --only"
+  end
+
   def test_json_lines
     out, = sigtap("shop", "run", "--json", "--", RbConfig.ruby, "visit.rb")
     entries = out.lines.drop(1).map { JSON.parse(_1) }
