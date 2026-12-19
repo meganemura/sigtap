@@ -5,6 +5,8 @@ module Sigtap
   # process, so processes never share a file and a report is the union of the
   # files in a folder.
   class Ledger
+    @called: Hash[String, Integer]
+
     @released: Hash[String, bool]
 
     @unwatched: Hash[String, String]
@@ -57,6 +59,11 @@ module Sigtap
 
     # : (Symbol what) -> void
     def count: (Symbol what) -> void
+
+    # A call of a watched method, counted for the run and for the method, so
+    # a report can say which watched methods a run never reached.
+    # : (String label) -> void
+    def called: (String label) -> void
 
     # A method that is watched, by the name a finding gives it.
     # : (String label) -> void

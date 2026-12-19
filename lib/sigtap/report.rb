@@ -61,6 +61,7 @@ module Sigtap
     attr_reader :unwatched #: Hash[String, String]
     attr_reader :released #: Array[String]
     attr_reader :counts #: Hash[String, Integer]
+    attr_reader :called #: Hash[String, Integer]
     attr_reader :processes #: Integer
 
     #: (Array[String] dirs) -> Report
@@ -68,6 +69,7 @@ module Sigtap
       rows = {} #: Hash[[String, String, String?, String], Hash[String, untyped]]
       troubles = {} #: Hash[[String, String], bool]
       counts = Hash.new(0) #: Hash[String, Integer]
+      called = Hash.new(0) #: Hash[String, Integer]
       narrows = {} #: Hash[[String, String, String], Hash[String, untyped]]
       untyped = {} #: Hash[[String, String], Hash[String, untyped]]
       watched = {} #: Hash[String, bool]
@@ -109,6 +111,8 @@ module Sigtap
             declared |= k["declared"]
             reached |= k["reached"]
             elsewhere |= k["elsewhere"] || []
+          elsif (d = entry["called"])
+            d.each { |name, n| called[name] += n }
           elsif (c = entry["counts"])
             c.each { |name, n| counts[name] += n }
           elsif (b = entry["blind"])
@@ -143,12 +147,13 @@ module Sigtap
         unwatched: unwatched.reject { |label, _| watched.key?(label) }.sort.to_h,
         released: released.sort,
         counts: counts,
+        called: called,
         processes: files.size - blind.values.sum
       )
     end
 
-    #: (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer) -> void
-    def initialize(rows:, refused:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:)
+    #: (rows: Array[Row], refused: Array[Row], troubles: Array[[String, String]], narrows: Array[Narrow], untyped: Array[UntypedPlace], watched: Array[String], unwatched: Hash[String, String], released: Array[String], counts: Hash[String, Integer], processes: Integer, ?called: Hash[String, Integer]) -> void
+    def initialize(rows:, refused:, troubles:, narrows:, untyped:, watched:, unwatched:, released:, counts:, processes:, called: {})
       @rows = rows
       @refused = refused
       @troubles = troubles
@@ -158,6 +163,7 @@ module Sigtap
       @unwatched = unwatched
       @released = released
       @counts = counts
+      @called = called
       @processes = processes
     end
 
@@ -184,7 +190,7 @@ module Sigtap
     # signatures describe that were not, each with its reason.
     #: () -> String
     def to_methods_text
-      lines = watched.map { released.include?(_1) ? "watched, then let go: #{_1}" : "watched: #{_1}" }
+      lines = watched.map { "#{released.include?(_1) ? "watched, then let go" : "watched"} (#{calls_seen(_1)}): #{_1}" }
       lines += troubles.map { |subject, message| "not watched: #{subject}: #{message}" }
       lines += unwatched.map { |label, why| "not watched: #{label}: #{REASONS.fetch(why).first}" }
       lines.join("\n") + "\n"
@@ -198,11 +204,20 @@ module Sigtap
         narrows.map { { "narrow" => _1.to_h.transform_keys(&:to_s) } } +
         untyped.map { { "untyped" => _1.to_h.transform_keys(&:to_s) } } +
         unwatched.map { |label, why| { "not_watched" => { "name" => label, "why" => REASONS.fetch(why).first } } } +
+        watched.map { { "watched" => { "name" => _1, "calls" => called.fetch(_1, 0), "let_go" => released.include?(_1) } } } +
         [{ "summary" => totals }]
       entries.map { JSON.generate(_1) }.join("\n") + "\n"
     end
 
     private
+
+    # A count of calls a watched method made, or that it made none: a type the
+    # run vouches for only where a call reached it.
+    #: (String label) -> String
+    def calls_seen(label)
+      n = called.fetch(label, 0)
+      n.zero? ? "never called" : "#{n} #{n == 1 ? "call" : "calls"}"
+    end
 
     # The same keys whatever the run did, so a reader need not ask whether one is there.
     #: () -> Hash[String, Integer]
