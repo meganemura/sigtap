@@ -123,7 +123,7 @@ module Sigtap
                   { "counts" => @counts.transform_keys(&:to_s) }]
       end
       FileUtils.mkdir_p(@dir)
-      File.write(File.join(@dir, "#{Process.pid}-#{SecureRandom.hex(4)}.jsonl"), rows.map { JSON.generate(_1) }.join("\n") + "\n")
+      File.write(File.join(@dir, "#{$$}-#{SecureRandom.hex(4)}.jsonl"), rows.map { JSON.generate(_1) }.join("\n") + "\n")
     end
 
     private
@@ -143,7 +143,7 @@ module Sigtap
 
     #: () -> void
     def reset
-      @pid = Process.pid
+      @pid = $$
       @findings = {} #: Hash[[String, String, String?, String], { given: Hash[String, bool], count: Integer, left: Integer, at: String?, from: Array[String], entered: Array[String] }]
       @troubles = {} #: Hash[[String, String], bool]
       @counts = Hash.new(0) #: Hash[Symbol, Integer]
@@ -155,10 +155,12 @@ module Sigtap
 
     # A forked child starts with its parent's rows, which the parent writes
     # itself; the child drops them so the union counts each call once.
+    # The process is asked as `$$`: a test of fork handling stubs `Process.pid`,
+    # and the parent would then drop its own rows.
     #: [T] () { () -> T } -> T
     def own
       @lock.synchronize do
-        reset unless @pid == Process.pid
+        reset unless @pid == $$
         yield
       end
     end

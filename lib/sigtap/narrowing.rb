@@ -34,7 +34,7 @@ module Sigtap
     #: () -> void
     def initialize
       @watches = {} #: Hash[untyped, Watch]
-      @pid = Process.pid
+      @pid = $$
     end
 
     # Takes a method whose signature has one overload, and says whether it has such a place.
@@ -57,7 +57,7 @@ module Sigtap
     #: (untyped key, Array[untyped] values, untyped result, bool early) { (untyped, untyped) -> boolish } -> void
     def see(key, values, result, early)
       watch = @watches[key] or return
-      forget_calls unless @pid == Process.pid
+      forget_calls unless @pid == $$
       watch.calls += 1
       watch.left += 1 if early
       watch.slots.each do |slot|
@@ -75,7 +75,7 @@ module Sigtap
     #: () -> Array[Hash[String, untyped]]
     def rows
       # A forked child that made no call of its own has not dropped its parent's counts yet.
-      forget_calls unless @pid == Process.pid
+      forget_calls unless @pid == $$
       @watches.each_value.select { _1.calls.positive? }.flat_map do |watch|
         watch.slots.filter_map do |slot|
           calls = slot.index ? watch.calls : watch.calls - watch.left
@@ -92,7 +92,7 @@ module Sigtap
     # A forked child starts with the calls its parent counted, and the parent writes those itself.
     #: () -> void
     def forget_calls
-      @pid = Process.pid
+      @pid = $$
       @watches.each_value do |watch|
         watch.calls = 0
         watch.left = 0

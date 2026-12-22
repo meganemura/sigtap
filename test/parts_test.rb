@@ -324,6 +324,26 @@ class PartsTest < Minitest::Test
     assert_equal 1, narrowing.rows.size
   end
 
+  # A test of an app's own fork handling stubs Process.pid in the watched process.
+  def test_a_stubbed_process_id_drops_nothing_a_process_saw
+    Dir.mktmpdir do |dir|
+      ledger = Sigtap::Ledger.new(dir)
+      ledger.called("M.before")
+      actual = Process.method(:pid)
+      begin
+        Process.define_singleton_method(:pid) { -1 }
+        ledger.called("M.stubbed")
+      ensure
+        Process.define_singleton_method(:pid, actual)
+      end
+      ledger.called("M.after")
+      ledger.write
+      rows = Dir[File.join(dir, "*.jsonl")].flat_map { |path| File.readlines(path).map { JSON.parse(_1) } }
+
+      assert_equal({ "M.before" => 1, "M.stubbed" => 1, "M.after" => 1 }, rows.find { _1.key?("called") }.fetch("called"))
+    end
+  end
+
   def test_an_untyped_place_keeps_six_shapes_and_no_return_of_a_call_that_left
     untyped = Sigtap::Untyped.new
     method_types = [RBS::Parser.parse_method_type("(untyped a, Array[untyped] b, ?untyped? c, d: untyped) -> untyped")]

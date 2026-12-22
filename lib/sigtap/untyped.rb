@@ -46,7 +46,7 @@ module Sigtap
     #: () -> void
     def initialize
       @watches = {} #: Hash[untyped, Watch]
-      @pid = Process.pid
+      @pid = $$
     end
 
     # Takes a method whose signature has one overload, and says whether it has such a place.
@@ -68,7 +68,7 @@ module Sigtap
     #: (untyped key, Array[String] given, String? returned) -> void
     def see(key, given, returned)
       watch = @watches[key] or return
-      forget_calls unless @pid == Process.pid
+      forget_calls unless @pid == $$
       watch.slots.each do |slot|
         index = slot.index
         shape = index ? given[index] : returned
@@ -84,7 +84,7 @@ module Sigtap
     # A row for each place that a call reached.
     #: () -> Array[Hash[String, untyped]]
     def rows
-      forget_calls unless @pid == Process.pid
+      forget_calls unless @pid == $$
       @watches.each_value.flat_map do |watch|
         watch.slots.filter_map do |slot|
           next if slot.calls.zero?
@@ -100,7 +100,7 @@ module Sigtap
     # A forked child starts with the calls its parent saw, and the parent writes those itself.
     #: () -> void
     def forget_calls
-      @pid = Process.pid
+      @pid = $$
       @watches.each_value do |watch|
         watch.slots.each do |slot|
           slot.given.clear

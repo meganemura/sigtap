@@ -94,6 +94,8 @@ module Sigtap
 
     # A forked child starts with its parent's rows, which the parent writes
     # itself; the child drops them so the union counts each call once.
+    # The process is asked as `$$`: a test of fork handling stubs `Process.pid`,
+    # and the parent would then drop its own rows.
     # : [T] () { () -> T } -> T
     def own: [T] () { () -> T } -> T
   end
