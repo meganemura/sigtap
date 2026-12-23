@@ -38,7 +38,8 @@ module Sigtap
       :where,  #: String
       :given,  #: Array[String]
       :calls,  #: Integer
-      :at      #: String?
+      :at,     #: String?
+      :seen    #: Hash[String, [Integer, String?]] -- for each shape of given, its calls and the line of the first
     )
 
     # Why a method or a class of the signatures was not watched: the words
@@ -119,8 +120,11 @@ module Sigtap
             narrow["calls"] += n["calls"]
             narrow["left"] += n["left"].to_i
           elsif (y = entry["untyped"])
-            place = (untyped[[y["method"], y["where"]]] ||= { "given" => [], "calls" => 0, "at" => y["at"] })
+            place = (untyped[[y["method"], y["where"]]] ||= { "given" => [], "calls" => 0, "at" => y["at"], "seen" => {} })
             place["given"] |= y["given"]
+            # A folder of an earlier sigtap has no `seen`.
+            earlier = {} #: Hash[String, [Integer, String?]]
+            place["seen"].merge!(y.fetch("seen", earlier)) { |_, one, other| [one[0] + other[0], one[1] || other[1]] }
             place["calls"] += y["calls"]
           elsif (w = entry["watched"])
             w.each { watched[_1] = true }
@@ -168,7 +172,8 @@ module Sigtap
           }
           .sort_by { [-_1.calls, _1.method, _1.where] },
         untyped: untyped.map { |(method, where), place|
-          UntypedPlace.new(method:, where:, given: Untyped.listed(place["given"]), calls: place["calls"], at: place["at"])
+          given = Untyped.listed(place["given"])
+          UntypedPlace.new(method:, where:, given:, calls: place["calls"], at: place["at"], seen: place["seen"].slice(*given))
         }.sort_by { [-_1.calls, _1.method, _1.where] },
         watched: watched.keys.sort,
         unwatched: unwatched.reject { |label, _| watched.key?(label) }.sort.to_h,

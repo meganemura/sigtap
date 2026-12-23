@@ -350,13 +350,15 @@ class PartsTest < Minitest::Test
     parameters = [%i[req a], %i[req b], %i[opt c], %i[keyreq d]]
     assert untyped.add(:m, "M.m", "m.rb:1", method_types, parameters)
 
-    %w[H G F E D C B].each { untyped.see(:m, [_1, "Array", "nil", "nil"], "Integer") }
-    untyped.see(:m, %w[A Array nil nil], nil)
+    asked = 0
+    %w[H G F E D C B].each { |shape| untyped.see(:m, [shape, "Array", "nil", "nil"], "Integer") { "t.rb:#{asked += 1}" } }
+    untyped.see(:m, %w[C Array nil nil], nil) { flunk "a shape already seen asks for no line" }
+    lines = { "H" => [1, "t.rb:1"], "G" => [1, "t.rb:4"], "F" => [1, "t.rb:5"], "E" => [1, "t.rb:6"], "D" => [1, "t.rb:7"], "C" => [2, "t.rb:8"] }
 
     assert_equal(
-      [{ "untyped" => { "method" => "M.m", "where" => "argument a", "given" => %w[C D E F G H ...], "calls" => 8, "at" => "m.rb:1" } },
-       { "untyped" => { "method" => "M.m", "where" => "argument d", "given" => %w[nil], "calls" => 8, "at" => "m.rb:1" } },
-       { "untyped" => { "method" => "M.m", "where" => "return", "given" => %w[Integer], "calls" => 7, "at" => "m.rb:1" } }],
+      [{ "untyped" => { "method" => "M.m", "where" => "argument a", "given" => %w[C D E F G H ...], "calls" => 8, "at" => "m.rb:1", "seen" => lines } },
+       { "untyped" => { "method" => "M.m", "where" => "argument d", "given" => %w[nil], "calls" => 8, "at" => "m.rb:1", "seen" => { "nil" => [8, "t.rb:2"] } } },
+       { "untyped" => { "method" => "M.m", "where" => "return", "given" => %w[Integer], "calls" => 7, "at" => "m.rb:1", "seen" => { "Integer" => [7, "t.rb:3"] } } }],
       untyped.rows
     )
   end
@@ -374,12 +376,14 @@ class PartsTest < Minitest::Test
   def test_a_report_unites_the_shapes_of_an_untyped_place_and_cuts_them_to_six
     Dir.mktmpdir do |dir|
       [[%w[A B C D E], 2], [%w[C F G], 3]].each_with_index do |(given, calls), turn|
-        row = { "untyped" => { "method" => "M.m", "where" => "argument a", "given" => given, "calls" => calls, "at" => "m.rb:1" } }
+        row = { "untyped" => { "method" => "M.m", "where" => "argument a", "given" => given, "calls" => calls, "at" => "m.rb:1",
+                                 "seen" => given.to_h { |shape| [shape, [1, "t.rb:#{turn}"]] } } }
         File.write(File.join(dir, "#{turn}.jsonl"), "#{JSON.generate(row)}\n")
       end
       report = Sigtap::Report.read([dir])
 
-      assert_equal [Sigtap::Report::UntypedPlace.new(method: "M.m", where: "argument a", given: %w[A B C D E F ...], calls: 5, at: "m.rb:1")], report.untyped
+      seen = { "A" => [1, "t.rb:0"], "B" => [1, "t.rb:0"], "C" => [2, "t.rb:0"], "D" => [1, "t.rb:0"], "E" => [1, "t.rb:0"], "F" => [1, "t.rb:1"] }
+      assert_equal [Sigtap::Report::UntypedPlace.new(method: "M.m", where: "argument a", given: %w[A B C D E F ...], calls: 5, at: "m.rb:1", seen:)], report.untyped
       assert report.clean?
       assert_equal "untyped: M.m: argument a, calls gave A, B, C, D, E, F, ... (5 calls) at m.rb:1\n", report.to_text.lines.first
     end

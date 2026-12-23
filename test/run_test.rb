@@ -617,8 +617,10 @@ end
 
       assert_equal(
         [{ "untyped" => { "method" => "Depot.store", "where" => "argument note", "given" => ["Array[Integer]", "String", "nil"], "calls" => 5,
-                          "at" => "lib/depot.rb:25" } },
-         { "untyped" => { "method" => "Depot.store", "where" => "return", "given" => %w[Integer String], "calls" => 4, "at" => "lib/depot.rb:25" } }],
+                          "at" => "lib/depot.rb:25",
+                          "seen" => { "Array[Integer]" => [1, "lib/depot.rb:53"], "String" => [2, "lib/depot.rb:45"], "nil" => [2, "lib/depot.rb:46"] } } },
+         { "untyped" => { "method" => "Depot.store", "where" => "return", "given" => %w[Integer String], "calls" => 4, "at" => "lib/depot.rb:25",
+                          "seen" => { "Integer" => [2, "lib/depot.rb:46"], "String" => [2, "lib/depot.rb:45"] } } }],
         out.lines.map { JSON.parse(_1) }.select { _1.key?("untyped") }
       )
 

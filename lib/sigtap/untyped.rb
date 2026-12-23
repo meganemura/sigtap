@@ -17,10 +17,12 @@ module Sigtap
 
     # One argument or the return value of a method. `index` is the place of
     # the argument among the method's parameters, and nil for the return value.
+    # `given` holds, for each shape, how many calls gave it and the line of the
+    # first of them, so a reader can look at the call before writing a type.
     Slot = Struct.new(
       :index, #: Integer?
       :where, #: String
-      :given, #: Hash[String, bool]
+      :given, #: Hash[String, [Integer, String?]]
       :more,  #: bool
       :calls  #: Integer
     )
@@ -64,8 +66,10 @@ module Sigtap
     end
 
     # Takes the shapes of one call, the ones sampling already took.
-    # `returned` is nil when the call ended in a raise or a throw.
-    #: (untyped key, Array[String] given, String? returned) -> void
+    # `returned` is nil when the call ended in a raise or a throw. The block
+    # gives the line of the call, and runs only for a shape that is new here,
+    # since it reads the stack.
+    #: (untyped key, Array[String] given, String? returned) { () -> String? } -> void
     def see(key, given, returned)
       watch = @watches[key] or return
       forget_calls unless @pid == $$
@@ -75,9 +79,10 @@ module Sigtap
         next unless shape
 
         slot.calls += 1
-        next if slot.given.key?(shape)
-
-        slot.given.size < KEEP ? slot.given[shape] = true : slot.more = true
+        if (seen = slot.given[shape]) then seen[0] += 1
+        elsif slot.given.size < KEEP then slot.given[shape] = [1, yield]
+        else slot.more = true
+        end
       end
     end
 
@@ -90,7 +95,7 @@ module Sigtap
           next if slot.calls.zero?
 
           given = Untyped.listed(slot.more ? slot.given.keys << MORE : slot.given.keys)
-          { "untyped" => { "method" => watch.label, "where" => slot.where, "given" => given, "calls" => slot.calls, "at" => watch.at } }
+          { "untyped" => { "method" => watch.label, "where" => slot.where, "given" => given, "calls" => slot.calls, "at" => watch.at, "seen" => slot.given.dup } }
         end
       end
     end

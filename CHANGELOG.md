@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The JSON rows of `--untyped` have `seen`: for each shape, how many calls gave it and the line in the tests or scripts where the first of them started.
 - A test that stubs `Process.pid`, as a test of fork handling does, no longer makes a run lose the calls and the findings seen before it. The report then named only a part of the run and could say `0 findings` for the rest.
 - `run --ivars` watches for library code that writes an instance variable the project's signatures type, on an object of a project class. Each write is a `refuted: H_lib_ivar_frame:` line, or `refuted: H_rails_generated:` for a method Rails generates for a model, naming the library method that wrote it, and `--fail` counts it. Action View giving a view its controller's variables, and a controller test resetting a controller's variables between requests, are `modeled:` lines instead.
 - A method whose signature carries `%a{hypothesis: H_static}`, as a type derived from a static reading of the source does, is checked against that reading: where, at the end of a process, another body answers the method (a later `define_method`, a module prepended ahead of it, a removal), the report has a `refuted: H_static:` line naming what answers instead, and `--fail` counts it. Any other `%a{hypothesis: NAME}`, such as `H_closed`, is checked the same way and named in its own line.

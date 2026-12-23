@@ -70,12 +70,14 @@ module Sigtap
 
       attr_reader at(): String?
 
-      def self.new: (String method, String where, Array[String] given, Integer calls, String? at) -> instance
-                  | (method: String, where: String, given: Array[String], calls: Integer, at: String?) -> instance
+      attr_reader seen(): Hash[String, [ Integer, String? ]]
 
-      def self.members: () -> [ :method, :where, :given, :calls, :at ]
+      def self.new: (String method, String where, Array[String] given, Integer calls, String? at, Hash[String, [ Integer, String? ]] seen) -> instance
+                  | (method: String, where: String, given: Array[String], calls: Integer, at: String?, seen: Hash[String, [ Integer, String? ]]) -> instance
 
-      def members: () -> [ :method, :where, :given, :calls, :at ]
+      def self.members: () -> [ :method, :where, :given, :calls, :at, :seen ]
+
+      def members: () -> [ :method, :where, :given, :calls, :at, :seen ]
     end
 
     # Why a method or a class of the signatures was not watched: the words

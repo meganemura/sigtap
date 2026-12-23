@@ -100,7 +100,7 @@ untyped: Depot.store: argument note, calls gave String, nil (4 calls) at lib/dep
 untyped: Depot.store: return, calls returned Integer, String (3 calls) at lib/depot.rb:25
 ```
 
-A line is evidence for writing a real type, and the reader decides which one: the calls of this run may not show every shape the code takes. It is not a finding: `--fail` and the last line do not count it. The JSON row is `{"untyped": {"method", "where", "given", "calls", "at"}}`.
+A line is evidence for writing a real type, and the reader decides which one: the calls of this run may not show every shape the code takes. It is not a finding: `--fail` and the last line do not count it. The JSON row is `{"untyped": {"method", "where", "given", "calls", "at", "seen"}}`. `seen` has, for each shape, how many calls gave it and the line of the first one: the test or the script where the call started, or the caller when that is not checked code.
 
 sigtap looks at the arguments and the return value of a method whose signature has one overload, where the type is `untyped` itself. `untyped` inside another type (`Array[untyped]`, `untyped?`) is not listed. A line names at most 6 shapes, and ends with `...` when the calls gave more. A call that ended in a raise returned nothing, so it is not counted for the return value. `--untyped` does not change sampling: a method that sampling lets go keeps the shapes it had, and its line says `before it was let go`.
 

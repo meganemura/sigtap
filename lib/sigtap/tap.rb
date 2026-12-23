@@ -551,7 +551,10 @@ module Sigtap
           end
         end
         @narrowing&.see(key, values, result, early) { |value, type| subject.checker.value(value, type) }
-        @untyped&.see(key, values.map { Shape.of(_1) }, early ? nil : Shape.of(result))
+        if (untyped = @untyped)
+          line = nil #: String?
+          untyped.see(key, values.map { Shape.of(_1) }, early ? nil : Shape.of(result)) { line ||= call_site.compact.last }
+        end
         if verdict.release
           @watched[key]&.disable
           @ledger.released(subject.label)
@@ -586,7 +589,8 @@ module Sigtap
     # The line that made the call, and, when that line is checked code itself,
     # the first line of the project outside the checked code on the way to it:
     # the test or the script that started it. Read only for a call that broke
-    # a signature, so a call that keeps its signature pays nothing for it.
+    # a signature, or gave an untyped place a new shape, so any other call pays
+    # nothing for it.
     #: () -> [String?, String?]
     def call_site
       # Ruby's own `each` and its like sit between sigtap's frames and between the project's.

@@ -153,7 +153,9 @@ untyped: Depot.store: return, calls returned Integer, String (3 calls) at lib/de
 1 行は本当の型を書くための証拠で、どの型にするかは読む人が決めます。
 この実行の呼び出しが、コードの受け取るすべての形を見せたとは限りません。
 これはずれではないので、`--fail` も最後の行も数えません。
-JSON の行は `{"untyped": {"method", "where", "given", "calls", "at"}}` です。
+JSON の行は `{"untyped": {"method", "where", "given", "calls", "at", "seen"}}` です。
+`seen` には、形ごとに、それを渡した呼び出しの数と、最初の呼び出しの行が入ります。
+その行は、呼び出しの始まりになったテストやスクリプトの行です。呼び出し元が型チェックの対象でないコードなら、呼び出し元の行です。
 
 sigtap が見るのは、オーバーロードが 1 つのシグネチャを持つメソッドの引数と戻り値で、型が `untyped` そのものの場所です。
 ほかの型の中の `untyped`(`Array[untyped]`、`untyped?`)は並べません。
