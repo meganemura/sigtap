@@ -148,6 +148,12 @@ module Sigtap
 
       private
 
+      # Ruby packs nonempty keywords into one positional Hash. RBS::Test
+      # rejects that parameter when any key is optional, even if another
+      # key guarantees a Hash. A **nil parameter must still rule this out.
+      # : (untyped parameters, untyped method_type) -> bool
+      def callable_argument?: (untyped parameters, untyped method_type) -> bool
+
       # A hash that makes a value for a key it lacks (`Hash.new { ... }`)
       # would make one for the check, and often keeps it. What it would
       # make is not known without asking, so such a key passes.

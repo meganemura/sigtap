@@ -15,6 +15,45 @@ class RunTest < Minitest::Test
 
   FIXTURES = File.expand_path("fixtures", __dir__)
 
+  def test_a_required_keyword_supplies_the_positional_hash_even_with_optional_keys
+    Dir.mktmpdir do |root|
+      %w[lib sig].each { Dir.mkdir(File.join(root, _1)) }
+      File.write(File.join(root, "sig/store.rbs"), <<~RBS)
+        interface _RowUpdater
+          def update: (id: Integer, ?note: String) -> bool
+        end
+        interface _OptionalUpdater
+          def update: (?id: Integer, ?note: String) -> bool
+        end
+        class Store
+          def writer: () -> _RowUpdater
+          def optional: () -> _OptionalUpdater
+          def strict: () -> _RowUpdater
+        end
+      RBS
+      File.write(File.join(root, "lib/store.rb"), <<~RUBY)
+        class Row
+          def update(attributes) = true
+        end
+        class Strict
+          def update(attributes, **nil) = true
+        end
+        class Store
+          def writer = Row.new
+          def optional = Row.new
+          def strict = Strict.new
+        end
+      RUBY
+      script = "require 'store'; s = Store.new; s.writer.update(id: 1); s.writer.update(id: 1, note: 'a'); s.optional; s.strict"
+      out, err, status = Open3.capture3(RbConfig.ruby, "-I#{LIB}", EXE, "run", "--", RbConfig.ruby, "-Ilib", "-e", script, chdir: root)
+      assert_predicate status, :success?, err
+      assert_includes out, "Store#optional"
+      assert_includes out, "Store#strict"
+      refute_includes out, "Store#writer"
+      assert_includes out, "2 findings: 3 methods of 1 class watched in 1 process, 4 calls"
+    end
+  end
+
   def sigtap(fixture, *args, env: {})
     out, err, status = Open3.capture3(env, RbConfig.ruby, "-I#{LIB}", EXE, *args, chdir: File.expand_path("fixtures/#{fixture}", __dir__))
     [out, err, status.exitstatus]
