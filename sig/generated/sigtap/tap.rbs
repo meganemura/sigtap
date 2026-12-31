@@ -121,8 +121,6 @@ module Sigtap
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR: RBS::TypeName
 
-      @classes: Hash[untyped, Module?]
-
       @aliases: Hash[untyped, untyped]
 
       # : (**untyped) -> void

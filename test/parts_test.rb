@@ -417,13 +417,35 @@ class PartsTest < Minitest::Test
 
   def plan_of(fixture) = Sigtap::Signatures.plan(Sigtap::Config.from_env({ "SIGTAP_ROOT" => File.join(FIXTURES, fixture) }))
 
-  def checker(builder)
+  def test_class_checks_follow_a_replaced_constant_without_running_an_autoload
+    scope = Module.new
+    self.class.const_set(:ChangingScope, scope)
+    type = RBS::Parser.parse_type("::PartsTest::ChangingScope::Item")
+    check = checker(nil, Sigtap::Tap::Checker)
+    first = scope.const_set(:Item, Class.new).new
+    assert check.value(first, type)
+
+    scope.send(:remove_const, :Item)
+    refute check.value(first, type)
+    second = scope.const_set(:Item, Class.new).new
+    refute check.value(first, type)
+    assert check.value(second, type)
+
+    scope.send(:remove_const, :Item)
+    scope.autoload(:Item, "sigtap_should_not_load_this")
+    refute check.value(second, type)
+    assert_equal "sigtap_should_not_load_this", scope.autoload?(:Item)
+  ensure
+    self.class.send(:remove_const, :ChangingScope)
+  end
+
+  def checker(builder, implementation = RBS::Test::TypeCheck)
     context = if defined?(RBS::Test::TypeCheck::InstanceContext)
                 { context: RBS::Test::TypeCheck::InstanceContext.of(Object.new) }
               else
                 { self_class: Object }
               end
-    RBS::Test::TypeCheck.new(**context, builder:, sample_size: 100, unchecked_classes: [])
+    implementation.new(**context, builder:, sample_size: 100, unchecked_classes: [])
   end
 
   def verdict(checker, value, type)

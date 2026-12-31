@@ -97,16 +97,13 @@ module Sigtap
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR = RBS::TypeName.parse("::Enumerator") #: RBS::TypeName
 
-      # @rbs @classes: Hash[untyped, Module?]
       # @rbs @aliases: Hash[untyped, untyped]
 
       #: (**untyped) -> void
       def initialize(**)
         super
         # By the type itself: a type in a signature is one object for as long as the process runs.
-        @classes = {} #: Hash[untyped, Module?]
         @aliases = {} #: Hash[untyped, untyped]
-        @classes.compare_by_identity
         @aliases.compare_by_identity
       end
 
@@ -125,11 +122,9 @@ module Sigtap
       def value(val, type)
         case type
         when RBS::Types::ClassInstance
-          # RBS::Test finds the class by its name and reads the class's type
-          # parameters from the signatures on every look at a value, which
-          # was most of the time of a check. A type in a signature names
-          # the same class for as long as the process runs.
-          klass = @classes[type] || (@classes[type] = get_class(type.name) or return false)
+          # A reload or a test double can replace a constant while the signature
+          # stays the same. Resolve it again without triggering an autoload.
+          klass = get_class(type.name) or return false
           return false unless RBS::Test.call(val, RBS::Test::IS_AP, klass)
 
           args = type.args
