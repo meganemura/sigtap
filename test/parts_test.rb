@@ -439,6 +439,24 @@ class PartsTest < Minitest::Test
     self.class.send(:remove_const, :ChangingScope)
   end
 
+  def test_class_checks_do_not_dispatch_to_the_namespace
+    scope = Module.new
+    self.class.const_set(:Shelf, scope)
+    type = RBS::Parser.parse_type("::PartsTest::Shelf::Item")
+    check = checker(nil, Sigtap::Tap::Checker)
+    item = scope.const_set(:Item, Class.new).new
+    assert check.value(item, type)
+
+    def scope.const_get(*) = Integer
+    assert check.value(item, type)
+    refute check.value(42, type)
+    def scope.const_defined?(*) = raise("unexpected lookup")
+    def scope.autoload?(*) = raise("unexpected lookup")
+    assert check.value(item, type)
+  ensure
+    self.class.send(:remove_const, :Shelf)
+  end
+
   def checker(builder, implementation = RBS::Test::TypeCheck)
     context = if defined?(RBS::Test::TypeCheck::InstanceContext)
                 { context: RBS::Test::TypeCheck::InstanceContext.of(Object.new) }

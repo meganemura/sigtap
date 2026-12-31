@@ -96,6 +96,11 @@ module Sigtap
     # checked by its class alone.
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR = RBS::TypeName.parse("::Enumerator") #: RBS::TypeName
+      # A namespace can override its reflection methods. Checking a value
+      # must not run those methods or take their answers for Ruby's lookup.
+      DEFINED = Module.instance_method(:const_defined?) #: UnboundMethod
+      AUTOLOAD = Module.instance_method(:autoload?) #: UnboundMethod
+      GET = Module.instance_method(:const_get) #: UnboundMethod
 
       # @rbs @aliases: Hash[untyped, untyped]
 
@@ -146,9 +151,9 @@ module Sigtap
       def get_class(type_name)
         scope = Object #: untyped
         [*type_name.namespace.path, type_name.name].each do |segment|
-          return nil unless Module === scope && scope.const_defined?(segment, false) && !scope.autoload?(segment, false)
+          return nil unless Module === scope && DEFINED.bind_call(scope, segment, false) && !AUTOLOAD.bind_call(scope, segment, false)
 
-          scope = scope.const_get(segment, false)
+          scope = GET.bind_call(scope, segment, false)
         end
         scope if Module === scope
       rescue NameError
