@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- An interface method with both required and optional keywords can be implemented by a method taking one positional Hash. sigtap no longer reports a mismatch for that shape.
 - When a class constant changes during a run, sigtap checks sampled values against the current class. Previously it kept using the first class it found.
 - The JSON rows of `--untyped` have `seen`: for each shape, how many calls gave it and the line in the tests or scripts where the first of them started.
 - A test that stubs `Process.pid`, as a test of fork handling does, no longer makes a run lose the calls and the findings seen before it. The report then named only a part of the run and could say `0 findings` for the rest.

@@ -162,6 +162,23 @@ module Sigtap
 
       private
 
+      # Ruby packs nonempty keywords into one positional Hash. RBS::Test
+      # rejects that parameter when any key is optional, even if another
+      # key guarantees a Hash. A **nil parameter must still rule this out.
+      #: (untyped parameters, untyped method_type) -> bool
+      def callable_argument?(parameters, method_type)
+        return super unless parameters.length == 1 && parameters.first.first == :req
+
+        function = method_type.type
+        return super unless RBS::Types::Function === function
+        return super if function.required_keywords.empty? || function.optional_keywords.empty?
+
+        return super unless function.required_positionals.empty? && function.optional_positionals.empty? &&
+                            !function.rest_positionals && function.trailing_positionals.empty?
+
+        true
+      end
+
       # A hash that makes a value for a key it lacks (`Hash.new { ... }`)
       # would make one for the check, and often keeps it. What it would
       # make is not known without asking, so such a key passes.
