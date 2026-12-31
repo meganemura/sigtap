@@ -96,17 +96,19 @@ module Sigtap
     # checked by its class alone.
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR = RBS::TypeName.parse("::Enumerator") #: RBS::TypeName
+      # A namespace can override its reflection methods. Checking a value
+      # must not run those methods or take their answers for Ruby's lookup.
+      DEFINED = Module.instance_method(:const_defined?) #: UnboundMethod
+      AUTOLOAD = Module.instance_method(:autoload?) #: UnboundMethod
+      GET = Module.instance_method(:const_get) #: UnboundMethod
 
-      # @rbs @classes: Hash[untyped, Module?]
       # @rbs @aliases: Hash[untyped, untyped]
 
       #: (**untyped) -> void
       def initialize(**)
         super
         # By the type itself: a type in a signature is one object for as long as the process runs.
-        @classes = {} #: Hash[untyped, Module?]
         @aliases = {} #: Hash[untyped, untyped]
-        @classes.compare_by_identity
         @aliases.compare_by_identity
       end
 
@@ -125,11 +127,9 @@ module Sigtap
       def value(val, type)
         case type
         when RBS::Types::ClassInstance
-          # RBS::Test finds the class by its name and reads the class's type
-          # parameters from the signatures on every look at a value, which
-          # was most of the time of a check. A type in a signature names
-          # the same class for as long as the process runs.
-          klass = @classes[type] || (@classes[type] = get_class(type.name) or return false)
+          # A reload or a test double can replace a constant while the signature
+          # stays the same. Resolve it again without triggering an autoload.
+          klass = get_class(type.name) or return false
           return false unless RBS::Test.call(val, RBS::Test::IS_AP, klass)
 
           args = type.args
@@ -151,9 +151,9 @@ module Sigtap
       def get_class(type_name)
         scope = Object #: untyped
         [*type_name.namespace.path, type_name.name].each do |segment|
-          return nil unless Module === scope && scope.const_defined?(segment, false) && !scope.autoload?(segment, false)
+          return nil unless Module === scope && DEFINED.bind_call(scope, segment, false) && !AUTOLOAD.bind_call(scope, segment, false)
 
-          scope = scope.const_get(segment, false)
+          scope = GET.bind_call(scope, segment, false)
         end
         scope if Module === scope
       rescue NameError

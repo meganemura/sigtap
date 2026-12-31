@@ -121,7 +121,13 @@ module Sigtap
     class Checker < RBS::Test::TypeCheck
       ENUMERATOR: RBS::TypeName
 
-      @classes: Hash[untyped, Module?]
+      # A namespace can override its reflection methods. Checking a value
+      # must not run those methods or take their answers for Ruby's lookup.
+      DEFINED: UnboundMethod
+
+      AUTOLOAD: UnboundMethod
+
+      GET: UnboundMethod
 
       @aliases: Hash[untyped, untyped]
 
